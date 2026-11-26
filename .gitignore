@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.expo/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+apps/api/src/generated/
+# Brouillons locaux
+tmp/
+.DS_Store
+*.log
+# Expo native (CNG)
+apps/mobile/android/
+apps/mobile/ios/
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json

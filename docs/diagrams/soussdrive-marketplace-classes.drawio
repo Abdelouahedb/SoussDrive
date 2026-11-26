@@ -1,0 +1,255 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="SoussDrive" version="29.0.0">
+  <diagram id="soussdrive-marketplace" name="Classes SoussDrive">
+    <mxGraphModel dx="1600" dy="1590" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1590" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SoussDrive — Diagramme de classes" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;fontSize=30;fontStyle=1;fontColor=#182b45;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="70" y="30" width="1450" height="45" />
+        </mxCell>
+        <mxCell id="subtitle" value="Demande client → proposition du conducteur → accord → course → avis" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;fontSize=18;fontColor=#526174;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="70" y="84" width="1450" height="35" />
+        </mxCell>
+        <mxCell id="e1" value="possede" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1.0;exitY=0.3559322033898305;exitPerimeter=0;entryX=0.0;entryY=0.44680851063829785;entryPerimeter=0;" edge="1" parent="1" source="user" target="vehicle">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e1">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1b" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e1">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="publie [CLIENT]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5416666666666666;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="user" target="request">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e2">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2b" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e2">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="soumet [CONDUCTEUR]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1.0;exitY=0.7966101694915254;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="user" target="offer">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="510" y="380" />
+              <mxPoint x="510" y="530" />
+              <mxPoint x="775" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e3">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3b" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e3">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="vehicule choisi" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.8484848484848485;exitY=1.0;exitPerimeter=0;entryX=0.7575757575757576;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="vehicle" target="offer">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e4">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4b" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e4">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="recoit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1.0;exitY=0.5405405405405406;exitPerimeter=0;entryX=0.0;entryY=0.6440677966101694;entryPerimeter=0;" edge="1" parent="1" source="request" target="offer">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e5">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5b" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e5">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="aboutit a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1.0;exitY=0.6440677966101694;exitPerimeter=0;entryX=0.0;entryY=0.45977011494252873;entryPerimeter=0;" edge="1" parent="1" source="offer" target="ride">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e6">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6b" value="0..1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e6">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="contient" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.0;exitY=0.8620689655172413;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="ride" target="message">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1000" y="965" />
+              <mxPoint x="1000" y="1245" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e7">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7b" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e7">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="recoit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="ride" target="rating">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8a" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e8">
+          <mxGeometry as="geometry" x="-0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8b" value="0..2" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e8">
+          <mxGeometry as="geometry" x="0.82" y="-14" relative="1">
+            <mxPoint as="offset" x="0" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="calcule le minimum" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1.0;exitY=0.16216216216216217;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;" edge="1" parent="1" source="request" target="pricing">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="485" y="650" />
+              <mxPoint x="485" y="495" />
+              <mxPoint x="1035" y="495" />
+              <mxPoint x="1035" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="applique le taux" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#53657c;strokeWidth=1.7;endArrow=none;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.7142857142857143;exitY=0.0;exitPerimeter=0;entryX=0.7142857142857143;entryY=1.0;entryPerimeter=0;dashed=1;endArrow=open;endFill=0;" edge="1" parent="1" source="ride" target="pricing">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="user" value="Utilisateur" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#e8eef8;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="70" y="145" width="360" height="295" />
+        </mxCell>
+        <mxCell id="user_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- nom : String&lt;br&gt;- email : String&lt;br&gt;- telephone : String&lt;br&gt;- motDePasseHache : String&lt;br&gt;- roles : Role [1..*]&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="user">
+          <mxGeometry as="geometry" x="14" y="51" width="332" height="148" />
+        </mxCell>
+        <mxCell id="user_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="user">
+          <mxGeometry as="geometry" x="0" y="199" width="360" height="1" />
+        </mxCell>
+        <mxCell id="user_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ modifierProfil()&lt;br&gt;+ gererComptes() [ADMIN]&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="user">
+          <mxGeometry as="geometry" x="14" y="211" width="332" height="54" />
+        </mxCell>
+        <mxCell id="vehicle" value="Vehicule" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#e8eef8;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="580" y="145" width="330" height="235" />
+        </mxCell>
+        <mxCell id="vehicle_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- type : VOITURE | MOTO&lt;br&gt;- immatriculation : String&lt;br&gt;- capacitePassagers : int&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="vehicle">
+          <mxGeometry as="geometry" x="14" y="51" width="302" height="104" />
+        </mxCell>
+        <mxCell id="vehicle_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="vehicle">
+          <mxGeometry as="geometry" x="0" y="155" width="330" height="1" />
+        </mxCell>
+        <mxCell id="vehicle_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ modifierInformations()&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="vehicle">
+          <mxGeometry as="geometry" x="14" y="167" width="302" height="31" />
+        </mxCell>
+        <mxCell id="pricing" value="PolitiqueTarifaire" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#fff1d7;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1090" y="145" width="420" height="310" />
+        </mxCell>
+        <mxCell id="pricing_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- typeVehicule : VOITURE | MOTO&lt;br&gt;- prixCarburantLitre : Decimal&lt;br&gt;- consoReferenceL100km : Decimal&lt;br&gt;- margeMinimum : Decimal&lt;br&gt;- tauxCommission : Decimal&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="pricing">
+          <mxGeometry as="geometry" x="14" y="51" width="392" height="148" />
+        </mxCell>
+        <mxCell id="pricing_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="pricing">
+          <mxGeometry as="geometry" x="0" y="199" width="420" height="1" />
+        </mxCell>
+        <mxCell id="pricing_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ calculerPrixMinimum(distanceKm) : Decimal&lt;br&gt;+ calculerCommission(prix) : Decimal&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="pricing">
+          <mxGeometry as="geometry" x="14" y="211" width="392" height="54" />
+        </mxCell>
+        <mxCell id="request" value="DemandeTrajet" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#dff2eb;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="70" y="590" width="390" height="370" />
+        </mxCell>
+        <mxCell id="request_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- depart : String&lt;br&gt;- destination : String&lt;br&gt;- dateSouhaitee : DateTime&lt;br&gt;- distanceKm : Decimal&lt;br&gt;- typeVehicule : VOITURE | MOTO&lt;br&gt;- nbPlaces : int&lt;br&gt;- prixPropose : Decimal&lt;br&gt;- prixMinimum : Decimal&lt;br&gt;- statut : String&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="request">
+          <mxGeometry as="geometry" x="14" y="51" width="362" height="236" />
+        </mxCell>
+        <mxCell id="request_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="request">
+          <mxGeometry as="geometry" x="0" y="287" width="390" height="1" />
+        </mxCell>
+        <mxCell id="request_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ publier()&lt;br&gt;+ annuler()&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="request">
+          <mxGeometry as="geometry" x="14" y="299" width="362" height="54" />
+        </mxCell>
+        <mxCell id="offer" value="Proposition" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#dff2eb;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="610" y="600" width="330" height="295" />
+        </mxCell>
+        <mxCell id="offer_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- prixPropose : Decimal&lt;br&gt;- dateProposition : DateTime&lt;br&gt;- statut : String&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="offer">
+          <mxGeometry as="geometry" x="14" y="51" width="302" height="104" />
+        </mxCell>
+        <mxCell id="offer_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="offer">
+          <mxGeometry as="geometry" x="0" y="155" width="330" height="1" />
+        </mxCell>
+        <mxCell id="offer_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ soumettrePrix(prix)&lt;br&gt;+ accepterParClient()&lt;br&gt;+ refuserParClient()&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="offer">
+          <mxGeometry as="geometry" x="14" y="167" width="302" height="77" />
+        </mxCell>
+        <mxCell id="ride" value="Course" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#dff2eb;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1090" y="590" width="420" height="435" />
+        </mxCell>
+        <mxCell id="ride_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- prixFinal : Decimal&lt;br&gt;- tauxCommission : Decimal&lt;br&gt;- /montantCommission : Decimal&lt;br&gt;- statut : String&lt;br&gt;- debutConducteurAt : DateTime [0..1]&lt;br&gt;- debutClientAt : DateTime [0..1]&lt;br&gt;- finConducteurAt : DateTime [0..1]&lt;br&gt;- finClientAt : DateTime [0..1]&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="ride">
+          <mxGeometry as="geometry" x="14" y="51" width="392" height="214" />
+        </mxCell>
+        <mxCell id="ride_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="ride">
+          <mxGeometry as="geometry" x="0" y="265" width="420" height="1" />
+        </mxCell>
+        <mxCell id="ride_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ demanderDebut()&lt;br&gt;+ confirmerDebut()&lt;br&gt;+ demanderFin()&lt;br&gt;+ confirmerFin()&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="ride">
+          <mxGeometry as="geometry" x="14" y="277" width="392" height="100" />
+        </mxCell>
+        <mxCell id="message" value="Message" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#f0eafa;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="610" y="1130" width="330" height="230" />
+        </mxCell>
+        <mxCell id="message_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- expediteur : Utilisateur&lt;br&gt;- contenu : String&lt;br&gt;- dateEnvoi : DateTime&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="message">
+          <mxGeometry as="geometry" x="14" y="51" width="302" height="104" />
+        </mxCell>
+        <mxCell id="message_line" value="" style="shape=line;strokeColor=#9aa7b7;strokeWidth=1;" vertex="1" parent="message">
+          <mxGeometry as="geometry" x="0" y="155" width="330" height="1" />
+        </mxCell>
+        <mxCell id="message_methods" value="&lt;div style=&quot;line-height:23px;&quot;&gt;+ envoyer()&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="message">
+          <mxGeometry as="geometry" x="14" y="167" width="302" height="31" />
+        </mxCell>
+        <mxCell id="rating" value="Avis" style="swimlane;html=1;startSize=40;horizontal=1;collapsible=0;rounded=0;fontFamily=Arial;fontSize=19;fontStyle=1;align=center;verticalAlign=middle;strokeColor=#53657c;strokeWidth=1.5;fillColor=#f0eafa;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1090" y="1130" width="420" height="230" />
+        </mxCell>
+        <mxCell id="rating_attrs" value="&lt;div style=&quot;line-height:22px;&quot;&gt;- id : UUID&lt;br&gt;- auteur : Utilisateur&lt;br&gt;- destinataire : Utilisateur&lt;br&gt;- note : int {1 &amp;lt;= note &amp;lt;= 5}&lt;br&gt;- commentaire : String&lt;br&gt;- dateCreation : DateTime&lt;/div&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=15;spacing=0;" vertex="1" parent="rating">
+          <mxGeometry as="geometry" x="14" y="51" width="392" height="148" />
+        </mxCell>
+        <mxCell id="note0" value="&lt;b&gt;COMPTES ET ROLES&lt;/b&gt;&lt;br&gt;&lt;br&gt;Un compte peut cumuler CLIENT et CONDUCTEUR.&lt;br&gt;ADMIN gere les comptes et la tarification.&lt;br&gt;Message.expediteur et Avis.auteur / destinataire&lt;br&gt;referencent Utilisateur : liens non repetes ici.&lt;br&gt;&lt;br&gt;Proposition : EN_ATTENTE, ACCEPTEE, REFUSEE.&lt;br&gt;Une acceptation du prix par le conducteur&lt;br&gt;reste soumise a la confirmation du client." style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=16;strokeColor=#ced6e1;fillColor=#f7f9fc;fontFamily=Arial;fontSize=15;lineHeight=1.4;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="70" y="1065" width="440" height="295" />
+        </mxCell>
+        <mxCell id="note1" value="&lt;b&gt;REGLES ESSENTIELLES&lt;/b&gt;&lt;br&gt;&lt;br&gt;Une demande ne peut produire qu’une course : une seule proposition acceptee par le client.&lt;br&gt;Prix total par demande ≥ prix minimum ; places demandees ≤ capacite passagers du vehicule.&lt;br&gt;Debut et fin confirmes par les deux participants ; messages apres accord ; avis apres fin confirmee.&lt;br&gt;Commission calculee sur le prix final. Encaissement et formule tarifaire exacte restent a definir." style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=16;strokeColor=#ced6e1;fillColor=#f7f9fc;fontFamily=Arial;fontSize=15;lineHeight=1.4;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="70" y="1410" width="1440" height="145" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

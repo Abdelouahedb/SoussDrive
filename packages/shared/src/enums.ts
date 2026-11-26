@@ -1,0 +1,89 @@
+/**
+ * Valeurs d'énumération partagées. Elles reprennent exactement les enums Prisma
+ * de l'API afin que l'application mobile et le serveur parlent le même langage.
+ */
+
+export const Role = { CLIENT: 'CLIENT', DRIVER: 'DRIVER', ADMIN: 'ADMIN' } as const;
+export type Role = (typeof Role)[keyof typeof Role];
+
+export const VehicleType = { CAR: 'CAR', MOTO: 'MOTO' } as const;
+export type VehicleType = (typeof VehicleType)[keyof typeof VehicleType];
+
+/**
+ * Cycle de vie d'une demande de course :
+ * OPEN → MATCHED → IN_PROGRESS → COMPLETED → CONFIRMED
+ * OPEN | MATCHED → CANCELLED
+ */
+export const RequestStatus = {
+  OPEN: 'OPEN',
+  MATCHED: 'MATCHED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  CONFIRMED: 'CONFIRMED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type RequestStatus = (typeof RequestStatus)[keyof typeof RequestStatus];
+
+/**
+ * PENDING  : le conducteur a répondu, le client n'a pas encore choisi
+ * ACCEPTED : le client a accepté cette offre
+ * DECLINED : le client a refusé cette offre
+ * WITHDRAWN: le conducteur a retiré son offre
+ * CLOSED   : une autre offre a été acceptée ou la demande a été annulée
+ */
+export const OfferStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  WITHDRAWN: 'WITHDRAWN',
+  CLOSED: 'CLOSED',
+} as const;
+export type OfferStatus = (typeof OfferStatus)[keyof typeof OfferStatus];
+
+export const LicenseStatus = {
+  NONE: 'NONE',
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type LicenseStatus = (typeof LicenseStatus)[keyof typeof LicenseStatus];
+
+export const CommissionStatus = { DUE: 'DUE', PAID: 'PAID' } as const;
+export type CommissionStatus = (typeof CommissionStatus)[keyof typeof CommissionStatus];
+
+/** Libellés affichés à l'utilisateur. */
+export const requestStatusLabel: Record<RequestStatus, string> = {
+  OPEN: 'En attente de conducteur',
+  MATCHED: 'Conducteur confirmé',
+  IN_PROGRESS: 'Course en cours',
+  COMPLETED: 'Arrivée à confirmer',
+  CONFIRMED: 'Course terminée',
+  CANCELLED: 'Annulée',
+};
+
+export const offerStatusLabel: Record<OfferStatus, string> = {
+  PENDING: 'En attente de réponse',
+  ACCEPTED: 'Acceptée',
+  DECLINED: 'Refusée',
+  WITHDRAWN: 'Retirée',
+  CLOSED: 'Fermée',
+};
+
+export const vehicleTypeLabel: Record<VehicleType, string> = {
+  CAR: 'Voiture',
+  MOTO: 'Moto',
+};
+
+export const licenseStatusLabel: Record<LicenseStatus, string> = {
+  NONE: 'Permis non envoyé',
+  PENDING: 'Permis en cours de vérification',
+  APPROVED: 'Permis vérifié',
+  REJECTED: 'Permis refusé',
+};
+
+/** Statuts dans lesquels client et conducteur peuvent se contacter. */
+export const CONTACT_STATUSES: readonly RequestStatus[] = [
+  RequestStatus.MATCHED,
+  RequestStatus.IN_PROGRESS,
+  RequestStatus.COMPLETED,
+];

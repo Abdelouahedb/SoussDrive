@@ -1,0 +1,235 @@
+// Modèle de données SoussDrive.
+// Parcours : le client publie une demande → les conducteurs répondent (acceptent ou
+// proposent un prix plus élevé) → le client choisit une offre → le conducteur démarre
+// puis termine la course → le client confirme → notation mutuelle et commission.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CLIENT
+  DRIVER
+  ADMIN
+}
+
+enum VehicleType {
+  CAR
+  MOTO
+}
+
+enum LicenseStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RequestStatus {
+  OPEN
+  MATCHED
+  IN_PROGRESS
+  COMPLETED
+  CONFIRMED
+  CANCELLED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  CLOSED
+}
+
+enum CommissionStatus {
+  DUE
+  PAID
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  fullName     String
+  phone        String   @unique
+  email        String?  @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  /// Incrémenté à la déconnexion : invalide les jetons de rafraîchissement existants.
+  tokenVersion Int      @default(0)
+  ratingAvg    Float    @default(0)
+  ratingCount  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  driverProfile   DriverProfile?
+  requests        RideRequest[]  @relation("ClientRequests")
+  drivenRides     RideRequest[]  @relation("DriverRides")
+  offers          Offer[]
+  dismissals      Dismissal[]
+  messages        Message[]
+  reviewsWritten  Review[]       @relation("ReviewAuthor")
+  reviewsReceived Review[]       @relation("ReviewTarget")
+  commissions     Commission[]
+}
+
+model DriverProfile {
+  userId          String        @id @db.Uuid
+  vehicleType     VehicleType
+  vehicleModel    String
+  plate           String
+  seats           Int
+  licenseStatus   LicenseStatus @default(NONE)
+  licensePhotoUrl String?
+  updatedAt       DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([licenseStatus])
+}
+
+model RideRequest {
+  id              String        @id @default(uuid()) @db.Uuid
+  /// Clé d'idempotence générée par l'app (US3 : plusieurs clics = une seule demande).
+  clientRequestId String        @unique @db.Uuid
+  clientId        String        @db.Uuid
+  driverId        String?       @db.Uuid
+  acceptedOfferId String?       @unique @db.Uuid
+
+  originLabel String
+  originLat   Float
+  originLng   Float
+  destLabel   String
+  destLat     Float
+  destLng     Float
+
+  departureAt   DateTime
+  vehicleType   VehicleType
+  seats         Int
+  distanceKm    Float
+  minPriceMad   Int
+  priceMad      Int
+  finalPriceMad Int?
+  note          String?
+  status        RequestStatus @default(OPEN)
+
+  startedAt   DateTime?
+  completedAt DateTime?
+  confirmedAt DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  client        User        @relation("ClientRequests", fields: [clientId], references: [id])
+  driver        User?       @relation("DriverRides", fields: [driverId], references: [id])
+  acceptedOffer Offer?      @relation("AcceptedOffer", fields: [acceptedOfferId], references: [id])
+  offers        Offer[]     @relation("RequestOffers")
+  dismissals    Dismissal[]
+  messages      Message[]
+  reviews       Review[]
+  commission    Commission?
+
+  // Fil des conducteurs : demandes ouvertes triées par date de départ.
+  @@index([status, vehicleType, departureAt])
+  @@index([clientId, createdAt])
+  @@index([driverId, status])
+}
+
+model Offer {
+  id        String      @id @default(uuid()) @db.Uuid
+  requestId String      @db.Uuid
+  driverId  String      @db.Uuid
+  priceMad  Int
+  message   String?
+  status    OfferStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  request    RideRequest  @relation("RequestOffers", fields: [requestId], references: [id], onDelete: Cascade)
+  driver     User         @relation(fields: [driverId], references: [id])
+  acceptedIn RideRequest? @relation("AcceptedOffer")
+
+  // Un conducteur a au plus une offre par demande (il peut la modifier).
+  @@unique([requestId, driverId])
+  @@index([driverId, status])
+}
+
+/// Demande que le conducteur a refusée : elle n'apparaît plus dans son fil.
+model Dismissal {
+  requestId String   @db.Uuid
+  driverId  String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  request RideRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  driver  User        @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, driverId])
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  requestId String   @db.Uuid
+  senderId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  request RideRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sender  User        @relation(fields: [senderId], references: [id])
+
+  @@index([requestId, createdAt])
+}
+
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  requestId String   @db.Uuid
+  authorId  String   @db.Uuid
+  targetId  String   @db.Uuid
+  stars     Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  request RideRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  author  User        @relation("ReviewAuthor", fields: [authorId], references: [id])
+  target  User        @relation("ReviewTarget", fields: [targetId], references: [id])
+
+  // Chaque participant note l'autre une seule fois par course.
+  @@unique([requestId, authorId])
+  @@index([targetId, createdAt])
+}
+
+model Commission {
+  id        String           @id @default(uuid()) @db.Uuid
+  requestId String           @unique @db.Uuid
+  driverId  String           @db.Uuid
+  amountMad Float
+  rate      Float
+  status    CommissionStatus @default(DUE)
+  paidAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  request RideRequest @relation(fields: [requestId], references: [id])
+  driver  User        @relation(fields: [driverId], references: [id])
+
+  @@index([status])
+  @@index([driverId])
+}
+
+/// Paramètres tarifaires (une seule ligne, id = 1), modifiables par l'admin.
+model Settings {
+  id                  Int      @id @default(1)
+  dieselPriceMad      Float
+  gasolinePriceMad    Float
+  carConsumptionL100  Float
+  motoConsumptionL100 Float
+  driverMarginFactor  Float
+  carBaseFareMad      Float
+  motoBaseFareMad     Float
+  commissionRate      Float
+  updatedAt           DateTime @updatedAt
+}

@@ -1,0 +1,53 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+title SoussDrive — Diagramme de cas d'utilisation
+
+actor "Utilisateur" as User
+actor "Passager" as Passenger
+actor "Conducteur" as Driver
+actor "Administrateur" as Admin
+
+User <|-- Passenger
+User <|-- Driver
+
+rectangle "SoussDrive" {
+  usecase "Créer un compte" as Register
+  usecase "Se connecter" as Login
+  usecase "Se déconnecter" as Logout
+  usecase "Modifier son profil" as Profile
+  usecase "Rechercher des trajets" as Search
+  usecase "Consulter les détails\nd'un trajet" as Details
+  usecase "Réserver une place" as Book
+  usecase "Consulter ses réservations" as MyBookings
+  usecase "Publier un trajet" as Publish
+  usecase "Gérer ses trajets" as MyTrips
+  usecase "Consulter les réservations\nde ses trajets" as TripBookings
+  usecase "Gérer les utilisateurs" as ManageUsers
+}
+
+User -- Register
+User -- Login
+User -- Logout
+User -- Profile
+Passenger -- Search
+Passenger -- Details
+Passenger -- Book
+Passenger -- MyBookings
+Driver -- Publish
+Driver -- MyTrips
+Driver -- TripBookings
+Admin -- Login
+Admin -- Logout
+Admin -- ManageUsers
+
+note bottom of Book
+  Préconditions : passager connecté,
+  nombre de places suffisant.
+end note
+
+' Vérification du permis exclue de cette version : fonctionnalité conditionnelle.
+' Aucune relation include vers la connexion : elle est une précondition des actions protégées.
+@enduml

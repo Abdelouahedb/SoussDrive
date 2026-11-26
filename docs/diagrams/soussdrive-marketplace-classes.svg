@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1590" viewBox="0 0 1600 1590">
+<defs><marker id="open" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L10 6 L1 11" fill="none" stroke="#53657c" stroke-width="1.5"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<style>text{font-family:Arial,sans-serif;fill:#24354b}.edge{fill:none;stroke:#53657c;stroke-width:1.7}</style>
+<text x="70" y="64" font-size="30" font-weight="700" text-anchor="start">SoussDrive — Diagramme de classes</text>
+<text x="70" y="104" font-size="18" font-weight="400" text-anchor="start">Demande client → proposition du conducteur → accord → course → avis</text>
+<path class="edge" d="M430,250 L580,250"/>
+<rect x="471.05" y="208" width="67.9" height="23" rx="3" fill="white"/>
+<text x="505" y="224" font-size="14" font-weight="400" text-anchor="middle">possede</text>
+<rect x="444.15" y="222" width="21.7" height="23" rx="3" fill="white"/>
+<text x="455" y="238" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="532.6" y="222" width="44.8" height="23" rx="3" fill="white"/>
+<text x="555" y="238" font-size="14" font-weight="400" text-anchor="middle">0..*</text>
+<path class="edge" d="M265,440 L265,590"/>
+<rect x="270.25" y="499" width="129.5" height="23" rx="3" fill="white"/>
+<text x="335" y="515" font-size="14" font-weight="400" text-anchor="middle">publie [CLIENT]</text>
+<rect x="236.15" y="448" width="21.7" height="23" rx="3" fill="white"/>
+<text x="247" y="464" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="224.6" y="560" width="44.8" height="23" rx="3" fill="white"/>
+<text x="247" y="576" font-size="14" font-weight="400" text-anchor="middle">0..*</text>
+<path class="edge" d="M430,380 L510,380 L510,530 L775,530 L775,600"/>
+<rect x="561.85" y="494" width="160.3" height="23" rx="3" fill="white"/>
+<text x="642" y="510" font-size="14" font-weight="400" text-anchor="middle">soumet [CONDUCTEUR]</text>
+<rect x="444.15" y="352" width="21.7" height="23" rx="3" fill="white"/>
+<text x="455" y="368" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="734.6" y="570" width="44.8" height="23" rx="3" fill="white"/>
+<text x="757" y="586" font-size="14" font-weight="400" text-anchor="middle">0..*</text>
+<path class="edge" d="M860,380 L860,600"/>
+<rect x="860.25" y="544" width="129.5" height="23" rx="3" fill="white"/>
+<text x="925" y="560" font-size="14" font-weight="400" text-anchor="middle">vehicule choisi</text>
+<rect x="831.15" y="388" width="21.7" height="23" rx="3" fill="white"/>
+<text x="842" y="404" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="819.6" y="570" width="44.8" height="23" rx="3" fill="white"/>
+<text x="842" y="586" font-size="14" font-weight="400" text-anchor="middle">0..*</text>
+<path class="edge" d="M460,790 L610,790"/>
+<rect x="504.9" y="749" width="60.2" height="23" rx="3" fill="white"/>
+<text x="535" y="765" font-size="14" font-weight="400" text-anchor="middle">recoit</text>
+<rect x="474.15" y="762" width="21.7" height="23" rx="3" fill="white"/>
+<text x="485" y="778" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="562.6" y="762" width="44.8" height="23" rx="3" fill="white"/>
+<text x="585" y="778" font-size="14" font-weight="400" text-anchor="middle">0..*</text>
+<path class="edge" d="M940,790 L1090,790"/>
+<rect x="973.35" y="749" width="83.3" height="23" rx="3" fill="white"/>
+<text x="1015" y="765" font-size="14" font-weight="400" text-anchor="middle">aboutit a</text>
+<rect x="954.15" y="762" width="21.7" height="23" rx="3" fill="white"/>
+<text x="965" y="778" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="1042.6" y="762" width="44.8" height="23" rx="3" fill="white"/>
+<text x="1065" y="778" font-size="14" font-weight="400" text-anchor="middle">0..1</text>
+<path class="edge" d="M1090,965 L1000,965 L1000,1245 L940,1245"/>
+<rect x="962.2" y="1076" width="75.6" height="23" rx="3" fill="white"/>
+<text x="1000" y="1092" font-size="14" font-weight="400" text-anchor="middle">contient</text>
+<rect x="1054.15" y="937" width="21.7" height="23" rx="3" fill="white"/>
+<text x="1065" y="953" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="942.6" y="1217" width="44.8" height="23" rx="3" fill="white"/>
+<text x="965" y="1233" font-size="14" font-weight="400" text-anchor="middle">0..*</text>
+<path class="edge" d="M1300,1025 L1300,1130"/>
+<rect x="1319.9" y="1062" width="60.2" height="23" rx="3" fill="white"/>
+<text x="1350" y="1078" font-size="14" font-weight="400" text-anchor="middle">recoit</text>
+<rect x="1271.15" y="1033" width="21.7" height="23" rx="3" fill="white"/>
+<text x="1282" y="1049" font-size="14" font-weight="400" text-anchor="middle">1</text>
+<rect x="1259.6" y="1100" width="44.8" height="23" rx="3" fill="white"/>
+<text x="1282" y="1116" font-size="14" font-weight="400" text-anchor="middle">0..2</text>
+<path class="edge" d="M460,650 L485,650 L485,495 L1035,495 L1035,300 L1090,300" stroke-dasharray="7 5" marker-end="url(#open)"/>
+<rect x="668.7" y="458" width="152.6" height="23" rx="3" fill="white"/>
+<text x="745" y="474" font-size="14" font-weight="400" text-anchor="middle">calcule le minimum</text>
+<path class="edge" d="M1390,590 L1390,455" stroke-dasharray="7 5" marker-end="url(#open)"/>
+<rect x="1396.4" y="509" width="137.2" height="23" rx="3" fill="white"/>
+<text x="1465" y="525" font-size="14" font-weight="400" text-anchor="middle">applique le taux</text>
+<rect x="70" y="145" width="360" height="295" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="70" y="145" width="360" height="40" fill="#e8eef8" stroke="#53657c" stroke-width="1.5"/>
+<text x="250.0" y="172" font-size="19" font-weight="700" text-anchor="middle">Utilisateur</text>
+<text x="84" y="213" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="84" y="235" font-size="15" font-weight="400" text-anchor="start">- nom : String</text>
+<text x="84" y="257" font-size="15" font-weight="400" text-anchor="start">- email : String</text>
+<text x="84" y="279" font-size="15" font-weight="400" text-anchor="start">- telephone : String</text>
+<text x="84" y="301" font-size="15" font-weight="400" text-anchor="start">- motDePasseHache : String</text>
+<text x="84" y="323" font-size="15" font-weight="400" text-anchor="start">- roles : Role [1..*]</text>
+<path d="M70,344 H430" stroke="#9aa7b7"/>
+<text x="84" y="373" font-size="15" font-weight="400" text-anchor="start">+ modifierProfil()</text>
+<text x="84" y="396" font-size="15" font-weight="400" text-anchor="start">+ gererComptes() [ADMIN]</text>
+<rect x="580" y="145" width="330" height="235" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="580" y="145" width="330" height="40" fill="#e8eef8" stroke="#53657c" stroke-width="1.5"/>
+<text x="745.0" y="172" font-size="19" font-weight="700" text-anchor="middle">Vehicule</text>
+<text x="594" y="213" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="594" y="235" font-size="15" font-weight="400" text-anchor="start">- type : VOITURE | MOTO</text>
+<text x="594" y="257" font-size="15" font-weight="400" text-anchor="start">- immatriculation : String</text>
+<text x="594" y="279" font-size="15" font-weight="400" text-anchor="start">- capacitePassagers : int</text>
+<path d="M580,300 H910" stroke="#9aa7b7"/>
+<text x="594" y="329" font-size="15" font-weight="400" text-anchor="start">+ modifierInformations()</text>
+<rect x="1090" y="145" width="420" height="310" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="1090" y="145" width="420" height="40" fill="#fff1d7" stroke="#53657c" stroke-width="1.5"/>
+<text x="1300.0" y="172" font-size="19" font-weight="700" text-anchor="middle">PolitiqueTarifaire</text>
+<text x="1104" y="213" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="1104" y="235" font-size="15" font-weight="400" text-anchor="start">- typeVehicule : VOITURE | MOTO</text>
+<text x="1104" y="257" font-size="15" font-weight="400" text-anchor="start">- prixCarburantLitre : Decimal</text>
+<text x="1104" y="279" font-size="15" font-weight="400" text-anchor="start">- consoReferenceL100km : Decimal</text>
+<text x="1104" y="301" font-size="15" font-weight="400" text-anchor="start">- margeMinimum : Decimal</text>
+<text x="1104" y="323" font-size="15" font-weight="400" text-anchor="start">- tauxCommission : Decimal</text>
+<path d="M1090,344 H1510" stroke="#9aa7b7"/>
+<text x="1104" y="373" font-size="15" font-weight="400" text-anchor="start">+ calculerPrixMinimum(distanceKm) : Decimal</text>
+<text x="1104" y="396" font-size="15" font-weight="400" text-anchor="start">+ calculerCommission(prix) : Decimal</text>
+<rect x="70" y="590" width="390" height="370" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="70" y="590" width="390" height="40" fill="#dff2eb" stroke="#53657c" stroke-width="1.5"/>
+<text x="265.0" y="617" font-size="19" font-weight="700" text-anchor="middle">DemandeTrajet</text>
+<text x="84" y="658" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="84" y="680" font-size="15" font-weight="400" text-anchor="start">- depart : String</text>
+<text x="84" y="702" font-size="15" font-weight="400" text-anchor="start">- destination : String</text>
+<text x="84" y="724" font-size="15" font-weight="400" text-anchor="start">- dateSouhaitee : DateTime</text>
+<text x="84" y="746" font-size="15" font-weight="400" text-anchor="start">- distanceKm : Decimal</text>
+<text x="84" y="768" font-size="15" font-weight="400" text-anchor="start">- typeVehicule : VOITURE | MOTO</text>
+<text x="84" y="790" font-size="15" font-weight="400" text-anchor="start">- nbPlaces : int</text>
+<text x="84" y="812" font-size="15" font-weight="400" text-anchor="start">- prixPropose : Decimal</text>
+<text x="84" y="834" font-size="15" font-weight="400" text-anchor="start">- prixMinimum : Decimal</text>
+<text x="84" y="856" font-size="15" font-weight="400" text-anchor="start">- statut : String</text>
+<path d="M70,877 H460" stroke="#9aa7b7"/>
+<text x="84" y="906" font-size="15" font-weight="400" text-anchor="start">+ publier()</text>
+<text x="84" y="929" font-size="15" font-weight="400" text-anchor="start">+ annuler()</text>
+<rect x="610" y="600" width="330" height="295" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="610" y="600" width="330" height="40" fill="#dff2eb" stroke="#53657c" stroke-width="1.5"/>
+<text x="775.0" y="627" font-size="19" font-weight="700" text-anchor="middle">Proposition</text>
+<text x="624" y="668" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="624" y="690" font-size="15" font-weight="400" text-anchor="start">- prixPropose : Decimal</text>
+<text x="624" y="712" font-size="15" font-weight="400" text-anchor="start">- dateProposition : DateTime</text>
+<text x="624" y="734" font-size="15" font-weight="400" text-anchor="start">- statut : String</text>
+<path d="M610,755 H940" stroke="#9aa7b7"/>
+<text x="624" y="784" font-size="15" font-weight="400" text-anchor="start">+ soumettrePrix(prix)</text>
+<text x="624" y="807" font-size="15" font-weight="400" text-anchor="start">+ accepterParClient()</text>
+<text x="624" y="830" font-size="15" font-weight="400" text-anchor="start">+ refuserParClient()</text>
+<rect x="1090" y="590" width="420" height="435" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="1090" y="590" width="420" height="40" fill="#dff2eb" stroke="#53657c" stroke-width="1.5"/>
+<text x="1300.0" y="617" font-size="19" font-weight="700" text-anchor="middle">Course</text>
+<text x="1104" y="658" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="1104" y="680" font-size="15" font-weight="400" text-anchor="start">- prixFinal : Decimal</text>
+<text x="1104" y="702" font-size="15" font-weight="400" text-anchor="start">- tauxCommission : Decimal</text>
+<text x="1104" y="724" font-size="15" font-weight="400" text-anchor="start">- /montantCommission : Decimal</text>
+<text x="1104" y="746" font-size="15" font-weight="400" text-anchor="start">- statut : String</text>
+<text x="1104" y="768" font-size="15" font-weight="400" text-anchor="start">- debutConducteurAt : DateTime [0..1]</text>
+<text x="1104" y="790" font-size="15" font-weight="400" text-anchor="start">- debutClientAt : DateTime [0..1]</text>
+<text x="1104" y="812" font-size="15" font-weight="400" text-anchor="start">- finConducteurAt : DateTime [0..1]</text>
+<text x="1104" y="834" font-size="15" font-weight="400" text-anchor="start">- finClientAt : DateTime [0..1]</text>
+<path d="M1090,855 H1510" stroke="#9aa7b7"/>
+<text x="1104" y="884" font-size="15" font-weight="400" text-anchor="start">+ demanderDebut()</text>
+<text x="1104" y="907" font-size="15" font-weight="400" text-anchor="start">+ confirmerDebut()</text>
+<text x="1104" y="930" font-size="15" font-weight="400" text-anchor="start">+ demanderFin()</text>
+<text x="1104" y="953" font-size="15" font-weight="400" text-anchor="start">+ confirmerFin()</text>
+<rect x="610" y="1130" width="330" height="230" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="610" y="1130" width="330" height="40" fill="#f0eafa" stroke="#53657c" stroke-width="1.5"/>
+<text x="775.0" y="1157" font-size="19" font-weight="700" text-anchor="middle">Message</text>
+<text x="624" y="1198" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="624" y="1220" font-size="15" font-weight="400" text-anchor="start">- expediteur : Utilisateur</text>
+<text x="624" y="1242" font-size="15" font-weight="400" text-anchor="start">- contenu : String</text>
+<text x="624" y="1264" font-size="15" font-weight="400" text-anchor="start">- dateEnvoi : DateTime</text>
+<path d="M610,1285 H940" stroke="#9aa7b7"/>
+<text x="624" y="1314" font-size="15" font-weight="400" text-anchor="start">+ envoyer()</text>
+<rect x="1090" y="1130" width="420" height="230" fill="white" stroke="#53657c" stroke-width="1.5"/>
+<rect x="1090" y="1130" width="420" height="40" fill="#f0eafa" stroke="#53657c" stroke-width="1.5"/>
+<text x="1300.0" y="1157" font-size="19" font-weight="700" text-anchor="middle">Avis</text>
+<text x="1104" y="1198" font-size="15" font-weight="400" text-anchor="start">- id : UUID</text>
+<text x="1104" y="1220" font-size="15" font-weight="400" text-anchor="start">- auteur : Utilisateur</text>
+<text x="1104" y="1242" font-size="15" font-weight="400" text-anchor="start">- destinataire : Utilisateur</text>
+<text x="1104" y="1264" font-size="15" font-weight="400" text-anchor="start">- note : int {1 &lt;= note &lt;= 5}</text>
+<text x="1104" y="1286" font-size="15" font-weight="400" text-anchor="start">- commentaire : String</text>
+<text x="1104" y="1308" font-size="15" font-weight="400" text-anchor="start">- dateCreation : DateTime</text>
+<rect x="70" y="1065" width="440" height="295" fill="#f7f9fc" stroke="#ced6e1"/>
+<text x="86" y="1094" font-size="15" font-weight="700" text-anchor="start">COMPTES ET ROLES</text>
+<text x="86" y="1126" font-size="15" font-weight="400" text-anchor="start">Un compte peut cumuler CLIENT et CONDUCTEUR.</text>
+<text x="86" y="1148" font-size="15" font-weight="400" text-anchor="start">ADMIN gere les comptes et la tarification.</text>
+<text x="86" y="1170" font-size="15" font-weight="400" text-anchor="start">Message.expediteur et Avis.auteur / destinataire</text>
+<text x="86" y="1192" font-size="15" font-weight="400" text-anchor="start">referencent Utilisateur : liens non repetes ici.</text>
+<text x="86" y="1214" font-size="15" font-weight="400" text-anchor="start"></text>
+<text x="86" y="1236" font-size="15" font-weight="400" text-anchor="start">Proposition : EN_ATTENTE, ACCEPTEE, REFUSEE.</text>
+<text x="86" y="1258" font-size="15" font-weight="400" text-anchor="start">Une acceptation du prix par le conducteur</text>
+<text x="86" y="1280" font-size="15" font-weight="400" text-anchor="start">reste soumise a la confirmation du client.</text>
+<rect x="70" y="1410" width="1440" height="145" fill="#f7f9fc" stroke="#ced6e1"/>
+<text x="86" y="1439" font-size="15" font-weight="700" text-anchor="start">REGLES ESSENTIELLES</text>
+<text x="86" y="1471" font-size="15" font-weight="400" text-anchor="start">Une demande ne peut produire qu’une course : une seule proposition acceptee par le client.</text>
+<text x="86" y="1493" font-size="15" font-weight="400" text-anchor="start">Prix total par demande ≥ prix minimum ; places demandees ≤ capacite passagers du vehicule.</text>
+<text x="86" y="1515" font-size="15" font-weight="400" text-anchor="start">Debut et fin confirmes par les deux participants ; messages apres accord ; avis apres fin confirmee.</text>
+<text x="86" y="1537" font-size="15" font-weight="400" text-anchor="start">Commission calculee sur le prix final. Encaissement et formule tarifaire exacte restent a definir.</text>
+</svg>

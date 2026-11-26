@@ -1,0 +1,63 @@
+classDiagram
+    class Utilisateur {
+        <<abstract>>
+        -UUID id
+        -String nom
+        -String email
+        -String motDePasseHache
+        +modifierProfil()
+    }
+    class Conducteur {
+        +publierTrajet()
+        +modifierTrajet()
+        +annulerTrajet()
+    }
+    class Client {
+        +rechercherTrajets()
+        +reserverPlace()
+        +consulterReservations()
+    }
+    class Administrateur {
+        +gererUtilisateurs()
+    }
+    class Trajet {
+        -UUID id
+        -String depart
+        -String destination
+        -DateTime dateHeureDepart
+        -Decimal prixParPlace
+        -int nombrePlacesTotal
+        -int placesDisponibles
+        -StatutTrajet statut
+        +verifierDisponibilite()
+        +annuler()
+    }
+    class Reservation {
+        -UUID id
+        -DateTime dateReservation
+        -Decimal prixReserve
+        -StatutReservation statut
+    }
+    class StatutTrajet {
+        <<enumeration>>
+        PLANIFIE
+        ANNULE
+        TERMINE
+    }
+    class StatutReservation {
+        <<enumeration>>
+        CONFIRMEE
+        ANNULEE
+    }
+    Utilisateur <|-- Conducteur
+    Utilisateur <|-- Client
+    Utilisateur <|-- Administrateur
+    Conducteur "1" -- "0..*" Trajet : publie
+    Client "1" -- "0..*" Reservation : effectue
+    Trajet "1" -- "0..*" Reservation : concerne
+    Administrateur ..> Utilisateur : gere
+    Trajet ..> StatutTrajet
+    Reservation ..> StatutReservation
+    note for Utilisateur "Hypothese : un compte peut cumuler les profils Conducteur et Client."
+    note for Trajet "placesDisponibles est calcule depuis les reservations CONFIRMEES."
+    note for Reservation "Une reservation = une place. Au plus une reservation CONFIRMEE par client et trajet."

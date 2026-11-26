@@ -1,0 +1,29 @@
+import type { MeDto } from '@soussdrive/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { RoleTabs } from '@/components/tabs';
+import { useDriverRides } from '@/hooks/api-hooks';
+import { api } from '@/lib/api';
+import { useAuth } from '@/providers/auth';
+
+export default function DriverLayout() {
+  const { setUser } = useAuth();
+  const { data } = useDriverRides();
+  // Le statut du permis change quand l'admin le valide : on relit le profil régulièrement.
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api<MeDto>('/users/me'), refetchInterval: 60_000 });
+  useEffect(() => {
+    if (me.data) setUser(me.data);
+  }, [me.data, setUser]);
+
+  // Pastille : courses où le conducteur doit agir (démarrer ou terminer).
+  const toDo = data?.filter((r) => r.status === 'MATCHED' || r.status === 'IN_PROGRESS').length ?? 0;
+  return (
+    <RoleTabs
+      tabs={[
+        { name: 'index', title: 'Demandes', icon: 'list' },
+        { name: 'rides', title: 'Mes courses', icon: 'car', badge: toDo },
+        { name: 'profile', title: 'Profil', icon: 'person-circle' },
+      ]}
+    />
+  );
+}

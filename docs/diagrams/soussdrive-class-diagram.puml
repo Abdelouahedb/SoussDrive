@@ -1,0 +1,97 @@
+@startuml
+title SoussDrive - Diagramme de classes (proposition)
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+hide empty members
+
+abstract class Utilisateur {
+  - id : UUID
+  - nom : String
+  - email : String
+  - motDePasseHache : String
+  + modifierProfil()
+}
+
+class Conducteur {
+  + publierTrajet()
+  + modifierTrajet()
+  + annulerTrajet()
+}
+
+class Client {
+  + rechercherTrajets()
+  + reserverPlace()
+  + consulterReservations()
+}
+
+class Administrateur {
+  + gererUtilisateurs()
+}
+
+class Trajet {
+  - id : UUID
+  - depart : String
+  - destination : String
+  - dateHeureDepart : DateTime
+  - prixParPlace : Decimal
+  - nombrePlacesTotal : Integer
+  - /placesDisponibles : Integer
+  - statut : StatutTrajet
+  + verifierDisponibilite()
+  + annuler()
+}
+
+class Reservation {
+  - id : UUID
+  - dateReservation : DateTime
+  - prixReserve : Decimal
+  - statut : StatutReservation
+}
+
+enum StatutTrajet {
+  PLANIFIE
+  ANNULE
+  TERMINE
+}
+
+enum StatutReservation {
+  CONFIRMEE
+  ANNULEE
+}
+
+Utilisateur <|-- Conducteur
+Utilisateur <|-- Client
+Utilisateur <|-- Administrateur
+Conducteur "1" -- "0..*" Trajet : publie
+Client "1" -- "0..*" Reservation : effectue
+Trajet "1" -- "0..*" Reservation : concerne
+Administrateur ..> Utilisateur : gere
+Trajet ..> StatutTrajet
+Reservation ..> StatutReservation
+
+note top of Utilisateur
+  Hypothese a valider : les profils Conducteur et Client
+  sont des specialisations non exclusives.
+  Un meme compte peut cumuler ces deux profils.
+end note
+
+note bottom of Reservation
+  Une reservation correspond a une place et a un seul trajet.
+  Au plus une reservation CONFIRMEE par client et par trajet.
+  Les reservations CONFIRMEES ne depassent pas la capacite du trajet.
+  Le conducteur ne peut pas reserver son propre trajet.
+end note
+
+note bottom of Trajet
+  placesDisponibles = nombrePlacesTotal
+  - nombre de reservations CONFIRMEES.
+  Une annulation de trajet annule ses reservations actives.
+  Les changements d'etat lies sont atomiques.
+end note
+
+' Proposition conceptuelle a valider avec l'equipe.
+' La classe Utilisateur represente le compte commun ; les profils peuvent se chevaucher.
+' Les regles d'annulation et de double profil restent a confirmer.
+' Permis, paiements et vehicule exclus de ce modele de base.
+@enduml

@@ -1,0 +1,141 @@
+import { z } from 'zod';
+import { MAX_SEATS } from './pricing.js';
+
+/** Numéro marocain : 06…, 07…, 05… ou +212…, normalisé en +212XXXXXXXXX. */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s.-]/g, ''))
+  .refine((v) => /^(?:\+212|00212|0)[5-7]\d{8}$/.test(v), {
+    message: 'Entrez un numéro marocain valide, par exemple 06 12 34 56 78.',
+  })
+  .transform((v) => '+212' + v.replace(/^(?:\+212|00212|0)/, ''));
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Le mot de passe doit contenir au moins 8 caractères.')
+  .max(72, 'Le mot de passe ne doit pas dépasser 72 caractères.');
+
+export const registerSchema = z
+  .object({
+    fullName: z.string().trim().min(3, 'Entrez votre nom complet.').max(80),
+    phone: phoneSchema,
+    email: z.email('Adresse e-mail invalide.').optional().or(z.literal('').transform(() => undefined)),
+    password: passwordSchema,
+    role: z.enum(['CLIENT', 'DRIVER']),
+    vehicle: z
+      .object({
+        type: z.enum(['CAR', 'MOTO']),
+        model: z.string().trim().min(2, 'Indiquez le modèle du véhicule.').max(60),
+        plate: z.string().trim().min(3, 'Indiquez la plaque d’immatriculation.').max(20),
+        seats: z.number().int().min(1).max(MAX_SEATS.CAR),
+      })
+      .optional(),
+  })
+  .refine((v) => v.role !== 'DRIVER' || v.vehicle, {
+    message: 'Un conducteur doit renseigner son véhicule.',
+    path: ['vehicle'],
+  })
+  .refine((v) => !v.vehicle || v.vehicle.type !== 'MOTO' || v.vehicle.seats === 1, {
+    message: 'Une moto ne transporte qu’un seul passager.',
+    path: ['vehicle', 'seats'],
+  });
+export type RegisterInput = z.input<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  phone: phoneSchema,
+  password: z.string().min(1, 'Entrez votre mot de passe.'),
+});
+export type LoginInput = z.input<typeof loginSchema>;
+
+export const refreshSchema = z.object({ refreshToken: z.string().min(10) });
+
+export const updateProfileSchema = z.object({
+  fullName: z.string().trim().min(3).max(80).optional(),
+  email: z.email('Adresse e-mail invalide.').optional(),
+  vehicle: z
+    .object({
+      type: z.enum(['CAR', 'MOTO']),
+      model: z.string().trim().min(2).max(60),
+      plate: z.string().trim().min(3).max(20),
+      seats: z.number().int().min(1).max(MAX_SEATS.CAR),
+    })
+    .optional(),
+});
+export type UpdateProfileInput = z.input<typeof updateProfileSchema>;
+
+export const pointSchema = z.object({
+  label: z.string().trim().min(2, 'Choisissez un lieu.').max(120),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+export type PointInput = z.infer<typeof pointSchema>;
+
+export const quoteSchema = z.object({
+  origin: pointSchema,
+  destination: pointSchema,
+  vehicleType: z.enum(['CAR', 'MOTO']),
+});
+export type QuoteInput = z.infer<typeof quoteSchema>;
+
+export const createRequestSchema = z
+  .object({
+    /** Identifiant généré par l'app : plusieurs clics sur « Publier » ne créent qu'une demande. */
+    clientRequestId: z.uuid(),
+    origin: pointSchema,
+    destination: pointSchema,
+    departureAt: z.coerce.date(),
+    vehicleType: z.enum(['CAR', 'MOTO']),
+    seats: z.number().int().min(1).max(MAX_SEATS.CAR),
+    priceMad: z.number().int('Le prix est en dirhams entiers.').positive().max(100000),
+    note: z.string().trim().max(280).optional(),
+  })
+  .refine((v) => v.origin.label !== v.destination.label || v.origin.lat !== v.destination.lat, {
+    message: 'Le départ et la destination doivent être différents.',
+    path: ['destination'],
+  })
+  .refine((v) => v.seats <= MAX_SEATS[v.vehicleType], {
+    message: 'Une moto ne transporte qu’un seul passager.',
+    path: ['seats'],
+  })
+  .refine((v) => v.departureAt.getTime() > Date.now() - 5 * 60_000, {
+    message: 'La date de départ ne peut pas être dans le passé.',
+    path: ['departureAt'],
+  });
+export type CreateRequestInput = z.input<typeof createRequestSchema>;
+
+export const requestFeedQuerySchema = z.object({
+  vehicleType: z.enum(['CAR', 'MOTO']).optional(),
+  near: z.string().trim().max(80).optional(),
+});
+
+export const createOfferSchema = z.object({
+  /** Égal au prix du client = acceptation ; supérieur = contre-proposition. */
+  priceMad: z.number().int('Le prix est en dirhams entiers.').positive().max(100000),
+  message: z.string().trim().max(200).optional(),
+});
+export type CreateOfferInput = z.input<typeof createOfferSchema>;
+
+export const sendMessageSchema = z.object({
+  body: z.string().trim().min(1, 'Le message est vide.').max(1000),
+});
+
+export const createReviewSchema = z.object({
+  stars: z.number().int().min(1, 'Choisissez une note.').max(5),
+  comment: z.string().trim().max(300).optional(),
+});
+export type CreateReviewInput = z.input<typeof createReviewSchema>;
+
+export const pricingSettingsSchema = z.object({
+  dieselPriceMad: z.number().positive().max(100),
+  gasolinePriceMad: z.number().positive().max(100),
+  carConsumptionL100: z.number().positive().max(40),
+  motoConsumptionL100: z.number().positive().max(20),
+  driverMarginFactor: z.number().min(1).max(5),
+  carBaseFareMad: z.number().min(0).max(1000),
+  motoBaseFareMad: z.number().min(0).max(1000),
+  commissionRate: z.number().min(0).max(0.5),
+});
+
+export const reviewLicenseSchema = z.object({ decision: z.enum(['APPROVED', 'REJECTED']) });
+export const setUserActiveSchema = z.object({ isActive: z.boolean() });

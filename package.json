@@ -1,0 +1,17 @@
+{
+  "name": "soussdrive",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SoussDrive — plateforme de covoiturage (application mobile + API)",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "build:shared": "pnpm --filter @soussdrive/shared build",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "api": "pnpm --filter api start:dev",
+    "mobile": "pnpm --filter mobile start",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "postinstall": "pnpm build:shared"
+  }
+}

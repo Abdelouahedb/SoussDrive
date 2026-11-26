@@ -1,0 +1,101 @@
+import {
+  BricolageGrotesque_600SemiBold,
+  BricolageGrotesque_700Bold,
+  BricolageGrotesque_800ExtraBold,
+} from '@expo-google-fonts/bricolage-grotesque';
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+} from '@expo-google-fonts/manrope';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { ApiError } from '@/lib/api';
+import { AuthProvider, useAuth } from '@/providers/auth';
+import { RealtimeProvider } from '@/providers/realtime';
+import { colors, fonts } from '@/theme/tokens';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            // Pas de nouvelle tentative sur une erreur d'autorisation ou de validation.
+            retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+            staleTime: 10_000,
+          },
+        },
+      }),
+  );
+  const [fontsLoaded] = useFonts({
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+  });
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RealtimeProvider>
+          <StatusBar style="dark" />
+          {fontsLoaded ? <Navigation /> : null}
+        </RealtimeProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+function Navigation() {
+  const { user, restoring } = useAuth();
+
+  useEffect(() => {
+    if (!restoring) void SplashScreen.hideAsync();
+  }, [restoring]);
+
+  if (restoring) return null;
+  const role = user?.role;
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.lime },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 18 },
+        headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: colors.lime },
+      }}
+    >
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Protected guard={!user}>
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={role === 'CLIENT'}>
+        <Stack.Screen name="client" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={role === 'DRIVER'}>
+        <Stack.Screen name="driver" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={role === 'ADMIN'}>
+        <Stack.Screen name="admin" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user}>
+        <Stack.Screen name="request/[id]" options={{ title: 'Détails de la course' }} />
+        <Stack.Screen name="chat/[id]" options={{ title: 'Messages' }} />
+        <Stack.Screen name="review/[id]" options={{ title: 'Noter la course', presentation: 'modal' }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}

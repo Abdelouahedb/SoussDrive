@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1580" viewBox="0 0 1200 1580">
+<defs><marker id="generalization" markerWidth="18" markerHeight="16" refX="17" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L17 8 L1 15 Z" fill="white" stroke="#344256" stroke-width="1.7"/></marker></defs>
+<rect width="1200" height="1580" fill="white"/>
+<style>text{font-family:Arial,sans-serif;fill:#172333} .link{fill:none;stroke:#596778;stroke-width:1.8} .actor{fill:none;stroke:#172333;stroke-width:2.1} .uc{fill:#fff;stroke:#344256;stroke-width:1.8}</style>
+<text x="600" y="44" text-anchor="middle" font-size="28" font-weight="700">SoussDrive</text>
+<text x="600" y="76" text-anchor="middle" font-size="18">Diagramme de cas d’utilisation — périmètre principal</text>
+<rect x="310" y="110" width="670" height="1330" rx="0" fill="#fafbfd" stroke="#344256" stroke-width="2"/>
+<text x="645" y="145" text-anchor="middle" font-size="20" font-weight="700">Application SoussDrive</text>
+<path class="link" d="M157 250 L430 190"/>
+<path class="link" d="M157 250 L430 280"/>
+<path class="link" d="M157 250 L430 370"/>
+<path class="link" d="M157 250 L430 460"/>
+<path class="link" d="M157 705 L430 610"/>
+<path class="link" d="M157 705 L430 700"/>
+<path class="link" d="M157 705 L430 790"/>
+<path class="link" d="M157 705 L430 880"/>
+<path class="link" d="M157 1120 L430 1030"/>
+<path class="link" d="M157 1120 L430 1120"/>
+<path class="link" d="M157 1120 L430 1210"/>
+<path class="link" d="M1083 1310 H1025 V280 H860"/>
+<path class="link" d="M1083 1325 H1050 V370 H860"/>
+<path class="link" d="M1083 1340 L860 1350"/>
+<path class="link" d="M130 655 H65 V245 H110" marker-end="url(#generalization)"/>
+<path class="link" d="M130 1070 H30 V220 H110" marker-end="url(#generalization)"/>
+<ellipse id="register" class="uc" cx="645" cy="190" rx="215" ry="34"/>
+<text x="645" y="196" text-anchor="middle" font-size="19" font-weight="400">Créer un compte</text>
+<ellipse id="login" class="uc" cx="645" cy="280" rx="215" ry="34"/>
+<text x="645" y="286" text-anchor="middle" font-size="19" font-weight="400">Se connecter</text>
+<ellipse id="logout" class="uc" cx="645" cy="370" rx="215" ry="34"/>
+<text x="645" y="376" text-anchor="middle" font-size="19" font-weight="400">Se déconnecter</text>
+<ellipse id="profile" class="uc" cx="645" cy="460" rx="215" ry="34"/>
+<text x="645" y="466" text-anchor="middle" font-size="19" font-weight="400">Modifier son profil</text>
+<ellipse id="search" class="uc" cx="645" cy="610" rx="215" ry="34"/>
+<text x="645" y="616" text-anchor="middle" font-size="19" font-weight="400">Rechercher des trajets</text>
+<ellipse id="details" class="uc" cx="645" cy="700" rx="215" ry="34"/>
+<text x="645" y="695" text-anchor="middle" font-size="19" font-weight="400">Consulter les détails</text>
+<text x="645" y="718" text-anchor="middle" font-size="19" font-weight="400">d’un trajet</text>
+<ellipse id="book" class="uc" cx="645" cy="790" rx="215" ry="34"/>
+<text x="645" y="796" text-anchor="middle" font-size="19" font-weight="400">Réserver une place</text>
+<ellipse id="mybookings" class="uc" cx="645" cy="880" rx="215" ry="34"/>
+<text x="645" y="886" text-anchor="middle" font-size="19" font-weight="400">Consulter ses réservations</text>
+<ellipse id="publish" class="uc" cx="645" cy="1030" rx="215" ry="34"/>
+<text x="645" y="1036" text-anchor="middle" font-size="19" font-weight="400">Publier un trajet</text>
+<ellipse id="mytrips" class="uc" cx="645" cy="1120" rx="215" ry="34"/>
+<text x="645" y="1126" text-anchor="middle" font-size="19" font-weight="400">Gérer ses trajets</text>
+<ellipse id="tripbookings" class="uc" cx="645" cy="1210" rx="215" ry="34"/>
+<text x="645" y="1205" text-anchor="middle" font-size="19" font-weight="400">Consulter les réservations</text>
+<text x="645" y="1228" text-anchor="middle" font-size="19" font-weight="400">de ses trajets</text>
+<ellipse id="manageusers" class="uc" cx="645" cy="1350" rx="215" ry="34"/>
+<text x="645" y="1356" text-anchor="middle" font-size="19" font-weight="400">Gérer les utilisateurs</text>
+<g class="actor"><circle cx="130" cy="214" r="15"/><path d="M130 229 V272 M103 245 H157 M130 272 L105 305 M130 272 L155 305"/></g>
+<text x="130" y="332" text-anchor="middle" font-size="19" font-weight="700">Utilisateur</text>
+<g class="actor"><circle cx="130" cy="669" r="15"/><path d="M130 684 V727 M103 700 H157 M130 727 L105 760 M130 727 L155 760"/></g>
+<text x="130" y="787" text-anchor="middle" font-size="19" font-weight="700">Passager</text>
+<g class="actor"><circle cx="130" cy="1084" r="15"/><path d="M130 1099 V1142 M103 1115 H157 M130 1142 L105 1175 M130 1142 L155 1175"/></g>
+<text x="130" y="1202" text-anchor="middle" font-size="19" font-weight="700">Conducteur</text>
+<g class="actor"><circle cx="1110" cy="1294" r="15"/><path d="M1110 1309 V1352 M1083 1325 H1137 M1110 1352 L1085 1385 M1110 1352 L1135 1385"/></g>
+<text x="1110" y="1412" text-anchor="middle" font-size="19" font-weight="700">Administrateur</text>
+<text x="645" y="546" text-anchor="middle" font-size="14" font-weight="700">PASSAGER</text>
+<text x="645" y="966" text-anchor="middle" font-size="14" font-weight="700">CONDUCTEUR</text>
+<text x="645" y="1294" text-anchor="middle" font-size="14" font-weight="700">ADMINISTRATION</text>
+<text x="600" y="1482" text-anchor="middle" font-size="17" font-weight="400">Le passager et le conducteur héritent des fonctions de l’utilisateur.</text>
+<text x="600" y="1513" text-anchor="middle" font-size="17" font-weight="400">Réservation : passager connecté et places disponibles.</text>
+<text x="600" y="1544" text-anchor="middle" font-size="16" font-weight="400">Vérification du permis : option conditionnelle, hors de ce diagramme.</text>
+</svg>

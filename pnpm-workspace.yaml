@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Expo recommande l'installation « hoisted » en cas de souci avec les dépendances isolées.
+nodeLinker: hoisted
+
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - '@prisma/engines'
+  - argon2
+  - esbuild
+  - prisma
