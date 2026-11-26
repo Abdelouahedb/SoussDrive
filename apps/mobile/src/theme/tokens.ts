@@ -26,27 +26,34 @@ export const colors = {
   white: '#FFFFFF',
 } as const;
 
+/**
+ * Une seule famille, Uber Move, en deux graisses. La hiérarchie vient de la taille
+ * et de l'espacement plus que de la graisse.
+ */
+const MEDIUM = 'UberMove-Medium';
+const BOLD = 'UberMove-Bold';
+
 export const fonts = {
-  display: 'BricolageGrotesque_700Bold',
-  displayHeavy: 'BricolageGrotesque_800ExtraBold',
-  displayMedium: 'BricolageGrotesque_600SemiBold',
-  body: 'Manrope_500Medium',
-  bodyRegular: 'Manrope_400Regular',
-  bodyStrong: 'Manrope_700Bold',
-  bodySemi: 'Manrope_600SemiBold',
+  display: BOLD,
+  displayHeavy: BOLD,
+  displayMedium: BOLD,
+  body: MEDIUM,
+  bodyRegular: MEDIUM,
+  bodyStrong: BOLD,
+  bodySemi: BOLD,
 } as const;
 
 /** Échelle typographique (ratio ~1,25). */
 export const type = {
-  price: { fontFamily: fonts.displayHeavy, fontSize: 48, lineHeight: 52, letterSpacing: -1.5 },
-  h1: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
-  h2: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  price: { fontFamily: fonts.displayHeavy, fontSize: 48, lineHeight: 52, letterSpacing: -1 },
+  h1: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.2 },
+  h2: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.1 },
   h3: { fontFamily: fonts.displayMedium, fontSize: 18, lineHeight: 24 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
   bodyStrong: { fontFamily: fonts.bodyStrong, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
-  smallStrong: { fontFamily: fonts.bodyStrong, fontSize: 14, lineHeight: 20 },
-  caption: { fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 16 },
+  smallStrong: { fontFamily: fonts.bodyStrong, fontSize: 14, lineHeight: 20, letterSpacing: 0.1 },
+  caption: { fontFamily: fonts.bodySemi, fontSize: 12, lineHeight: 16, letterSpacing: 0.2 },
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;

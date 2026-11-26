@@ -70,7 +70,7 @@ export default function Welcome() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.ink, padding: space.xl, justifyContent: 'space-between' },
   top: { gap: space.lg, marginTop: space.xxl },
-  headline: { fontSize: 40, lineHeight: 44, letterSpacing: -1.2 },
+  headline: { fontSize: 40, lineHeight: 44, letterSpacing: -0.6 },
   sample: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

@@ -27,6 +27,9 @@ Client « Confirmer l'arrivée »                  CONFIRMED → commission + no
 | Distances | OSRM (OpenStreetMap, sans clé API), avec estimation de secours |
 | Code partagé | `packages/shared` : règles de prix, schémas, types, lieux du Souss |
 | Tests | Vitest (unitaires + parcours complet contre une vraie base) |
+| Police | Uber Move Medium et Bold (`apps/mobile/assets/fonts`) |
+
+> Uber Move est une police de MCKL « licensed exclusively to Uber ». Elle est utilisée ici pour le projet scolaire, dans un dépôt privé. Avant toute publication (store, dépôt public), remplacez-la par une police libre en modifiant `apps/mobile/src/theme/tokens.ts` et `apps/mobile/src/app/_layout.tsx`.
 
 ## Structure
 

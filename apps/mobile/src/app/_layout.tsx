@@ -1,14 +1,3 @@
-import {
-  BricolageGrotesque_600SemiBold,
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
-} from '@expo-google-fonts/bricolage-grotesque';
-import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-} from '@expo-google-fonts/manrope';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -35,14 +24,10 @@ export default function RootLayout() {
         },
       }),
   );
+  // Uber Move (MCKL) : seules les graisses Medium et Bold sont disponibles.
   const [fontsLoaded] = useFonts({
-    BricolageGrotesque_600SemiBold,
-    BricolageGrotesque_700Bold,
-    BricolageGrotesque_800ExtraBold,
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
+    'UberMove-Medium': require('@/assets/fonts/UberMove-Medium.otf'),
+    'UberMove-Bold': require('@/assets/fonts/UberMove-Bold.otf'),
   });
 
   return (
