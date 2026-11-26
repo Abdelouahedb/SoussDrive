@@ -6,6 +6,7 @@ import { Stepper } from '@/components/pickers';
 import { Button, ErrorText, Field, Screen, Segmented, T, type IconName } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { fieldErrors } from '@/lib/form';
+import { formatPhoneInput } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -93,7 +94,8 @@ export default function Register() {
       <Field
         label="Numéro de téléphone"
         value={phone}
-        onChangeText={setPhone}
+        onChangeText={(v) => setPhone(formatPhoneInput(v))}
+        maxLength={18}
         keyboardType="phone-pad"
         autoComplete="tel"
         placeholder="06 12 34 56 78"

@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Button, ErrorText, Field, Screen, T } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { fieldErrors } from '@/lib/form';
+import { formatPhoneInput } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 
@@ -39,7 +40,8 @@ export default function Login() {
       <Field
         label="Numéro de téléphone"
         value={phone}
-        onChangeText={setPhone}
+        onChangeText={(v) => setPhone(formatPhoneInput(v))}
+        maxLength={18}
         keyboardType="phone-pad"
         autoComplete="tel"
         textContentType="telephoneNumber"

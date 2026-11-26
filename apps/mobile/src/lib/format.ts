@@ -50,3 +50,22 @@ export function formatAway(km: number | null | undefined, min: number | null | u
   const t = formatDuration(min);
   return t && km >= 0.1 ? `${d}, environ ${t}` : d;
 }
+
+/**
+ * Saisie d'un numéro marocain, groupé par paires pendant la frappe :
+ * « 0612345678 » → « 06 12 34 56 78 », « +212612345678 » → « +212 6 12 34 56 78 ».
+ * On ne garde que les chiffres (et le « + » du début), dans la limite d'un numéro complet.
+ */
+export function formatPhoneInput(raw: string): string {
+  const intl = raw.trim().startsWith('+');
+  const digits = raw.replace(/\D/g, '');
+  if (intl) {
+    const d = digits.slice(0, 12); // 212 + 9 chiffres
+    const cc = d.slice(0, 3);
+    const rest = d.slice(3);
+    const first = rest.slice(0, 1);
+    const pairs = rest.slice(1).match(/.{1,2}/g) ?? [];
+    return ['+' + cc, first, ...pairs].filter((x) => x && x !== '+').join(' ');
+  }
+  return (digits.slice(0, 10).match(/.{1,2}/g) ?? []).join(' ');
+}
