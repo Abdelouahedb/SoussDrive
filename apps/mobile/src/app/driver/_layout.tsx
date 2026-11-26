@@ -25,9 +25,9 @@ export default function DriverLayout() {
   return (
     <RoleTabs
       tabs={[
-        { name: 'index', title: 'Demandes', icon: 'list' },
-        { name: 'rides', title: 'Mes courses', icon: 'car', badge: toDo },
-        { name: 'profile', title: 'Profil', icon: 'person-circle' },
+        { name: 'index', title: 'Demandes', icon: 'list', sf: { default: 'tray', selected: 'tray.fill' } },
+        { name: 'rides', title: 'Mes courses', icon: 'car', sf: { default: 'car', selected: 'car.fill' }, badge: toDo },
+        { name: 'profile', title: 'Profil', icon: 'person-circle', sf: { default: 'person.crop.circle', selected: 'person.crop.circle.fill' } },
       ]}
     />
   );

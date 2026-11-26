@@ -6,9 +6,9 @@ export default function AdminLayout() {
   return (
     <RoleTabs
       tabs={[
-        { name: 'index', title: 'Tableau', icon: 'stats-chart', badge: data?.pendingLicenses },
-        { name: 'users', title: 'Utilisateurs', icon: 'people' },
-        { name: 'settings', title: 'Tarifs', icon: 'speedometer' },
+        { name: 'index', title: 'Tableau', icon: 'stats-chart', sf: { default: 'chart.bar', selected: 'chart.bar.fill' }, badge: data?.pendingLicenses },
+        { name: 'users', title: 'Utilisateurs', icon: 'people', sf: { default: 'person.2', selected: 'person.2.fill' } },
+        { name: 'settings', title: 'Tarifs', icon: 'speedometer', sf: { default: 'fuelpump', selected: 'fuelpump.fill' } },
       ]}
     />
   );

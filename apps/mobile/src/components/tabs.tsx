@@ -6,19 +6,17 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '@/components/ui';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { badgeText, type IoniconName, type TabDef } from './tabs.types';
 
-type Icon = ComponentProps<typeof Ionicons>['name'];
+type Icon = IoniconName;
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-export interface TabDef {
-  name: string;
-  title: string;
-  icon: Icon;
-  /** Nombre d'éléments qui attendent une action (offres reçues, course à démarrer…). */
-  badge?: number;
-}
+export type { TabDef } from './tabs.types';
 
-/** Barre d'onglets commune aux trois espaces (client, conducteur, admin). */
+/**
+ * Barre d'onglets Android et web, commune aux trois espaces (client, conducteur, admin).
+ * Sur iOS, c'est tabs.ios.tsx qui est utilisé : la barre native du système, en Liquid Glass.
+ */
 export function RoleTabs({ tabs }: { tabs: TabDef[] }) {
   return (
     <Tabs
@@ -46,7 +44,7 @@ function TabBar({ state, emitter, navigateToTab, tabs }: TabBarProps & { tabs: T
         const tab = tabs.find((t) => t.name === route.name);
         if (!tab) return null;
         const focused = state.index === index;
-        const badge = tab.badge && tab.badge > 0 ? (tab.badge > 9 ? '9+' : String(tab.badge)) : null;
+        const badge = badgeText(tab.badge);
 
         const onPress = () => {
           const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });

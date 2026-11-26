@@ -9,9 +9,9 @@ export default function ClientLayout() {
   return (
     <RoleTabs
       tabs={[
-        { name: 'index', title: 'Demander', icon: 'add-circle' },
-        { name: 'requests', title: 'Mes demandes', icon: 'receipt', badge: waiting },
-        { name: 'profile', title: 'Profil', icon: 'person-circle' },
+        { name: 'index', title: 'Demander', icon: 'add-circle', sf: { default: 'plus.circle', selected: 'plus.circle.fill' } },
+        { name: 'requests', title: 'Mes demandes', icon: 'receipt', sf: { default: 'list.bullet.rectangle', selected: 'list.bullet.rectangle.fill' }, badge: waiting },
+        { name: 'profile', title: 'Profil', icon: 'person-circle', sf: { default: 'person.crop.circle', selected: 'person.crop.circle.fill' } },
       ]}
     />
   );
