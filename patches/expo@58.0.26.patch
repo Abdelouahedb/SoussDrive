@@ -1,0 +1,32 @@
+diff --git a/build/dom/webview-wrapper.js b/build/dom/webview-wrapper.js
+index 02f713b7592c68e3cb6db2013b2aee0600a602a8..b4eef2feb2c2c396d7063f0a46ba81170612e394 100644
+--- a/build/dom/webview-wrapper.js
++++ b/build/dom/webview-wrapper.js
+@@ -49,7 +49,10 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
+     const [containerStyle, setContainerStyle] = React.useState(null);
+     const { debugZeroHeightStyle, debugOnLayout } = useDebugZeroHeight(dom);
+     const emit = React.useCallback((detail)=>{
+-        webviewRef.current?.injectJavaScript(getInjectEventScript(detail));
++        // SoussDrive : sur iOS (SDK 58) la vue native peut ne pas être prête au montage ; on ignore ce rejet
++        // (expo/expo#52503, #54028). Les props sont renvoyées au DOM_READY.
++        const pending = webviewRef.current?.injectJavaScript(getInjectEventScript(detail));
++        pending?.catch?.(()=>{});
+     }, [
+         webviewRef
+     ]);
+diff --git a/src/dom/webview-wrapper.tsx b/src/dom/webview-wrapper.tsx
+index c9d79a41e43da2e7e5f668bf0e2ab665bdbf5182..32b05fe908b79256ce090cae03b2ea722c4d136c 100644
+--- a/src/dom/webview-wrapper.tsx
++++ b/src/dom/webview-wrapper.tsx
+@@ -81,7 +81,10 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
+ 
+   const emit = React.useCallback(
+     (detail: BridgeMessage<any>) => {
+-      webviewRef.current?.injectJavaScript(getInjectEventScript(detail));
++      // SoussDrive : sur iOS (SDK 58) la vue native peut ne pas être prête au montage ; on ignore ce rejet
++        // (expo/expo#52503, #54028). Les props sont renvoyées au DOM_READY.
++        const pending = webviewRef.current?.injectJavaScript(getInjectEventScript(detail));
++        (pending as unknown as Promise<void> | undefined)?.catch?.(() => {});
+     },
+     [webviewRef]
+   );
