@@ -5,6 +5,7 @@ import argon2 from 'argon2';
 import { config } from '../config.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { toMe } from '../common/mappers.js';
+import { EmailVerificationService } from '../email/email-verification.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AccessPayload } from '../common/auth.guard.js';
 
@@ -27,6 +28,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   async register(data: RegisterData): Promise<AuthResponse> {
@@ -53,6 +55,8 @@ export class AuthService {
         },
         include: { driverProfile: true },
       });
+      // Le code part en arrière-plan : l'inscription ne dépend pas du serveur e-mail.
+      if (user.email) void this.emailVerification.sendCodeQuietly(user.id);
       return this.issue(user);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {

@@ -9,6 +9,7 @@ import { formatMad, formatPhone } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 import type { MeDto } from '@soussdrive/shared';
+import { EmailVerificationCard, VerifiedEmailBadge } from './email-verification';
 import { Avatar, Button, Card, ErrorText, Pill, Screen, SectionTitle, Stars, T } from './ui';
 
 /** Profil commun : identité, note, avis reçus ; pour un conducteur, gains et permis. */
@@ -35,10 +36,13 @@ export function ProfileScreen() {
             {formatPhone(user.phone)}
           </T>
           <Stars value={user.ratingAvg} count={user.ratingCount} />
+          {user.emailVerified ? <VerifiedEmailBadge /> : null}
         </View>
       </View>
 
       {isDriver ? <DriverSection user={user} /> : null}
+
+      <EmailVerificationCard user={user} />
 
       {isDriver && earnings.data ? (
         <Card>

@@ -6,7 +6,7 @@
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "build:shared": "pnpm --filter @soussdrive/shared build",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d db mail",
     "db:down": "docker compose down",
     "api": "pnpm --filter api start:dev",
     "mobile": "pnpm --filter mobile start",

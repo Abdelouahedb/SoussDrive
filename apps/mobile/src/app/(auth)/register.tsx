@@ -107,6 +107,7 @@ export default function Register() {
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
+        hint="Nous vous enverrons un code pour obtenir le badge « E-mail vérifié »."
         error={errors.email}
       />
       <Field

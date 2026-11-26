@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { Card, EmptyState, ErrorText, Field, Loading, Pill, Screen, Segmented, Stars, T } from '@/components/ui';
+import { VerifiedEmailBadge } from '@/components/email-verification';
 import { useAdminUsers } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
 import { formatPhone } from '@/lib/format';
@@ -69,6 +70,12 @@ function UserRow({ user }: { user: AdminUserDto }) {
             {formatPhone(user.phone)}
           </T>
           <Stars value={user.ratingAvg} count={user.ratingCount} />
+          {user.email ? (
+            <T variant="small" color={colors.stone}>
+              {user.email}
+            </T>
+          ) : null}
+          {user.emailVerified ? <VerifiedEmailBadge /> : null}
         </View>
         <Pill tone={user.role === 'DRIVER' ? 'ink' : 'neutral'} label={roleLabel[user.role]} />
       </View>

@@ -48,7 +48,7 @@ Prérequis : Node.js 22 ou plus, pnpm 10, Docker Desktop.
 
 ```powershell
 pnpm install
-pnpm db:up                                   # PostgreSQL sur le port 5433
+pnpm db:up                                   # PostgreSQL (port 5433) + Mailpit (e-mails, port 8025)
 Copy-Item apps/api/.env.example apps/api/.env  # puis changez les secrets JWT
 pnpm --filter api exec prisma migrate deploy
 pnpm --filter api db:seed                    # comptes et demandes de démonstration
@@ -59,6 +59,10 @@ pnpm mobile                                  # Expo : scannez le QR code avec Ex
 Le téléphone et l'ordinateur doivent être sur le même Wi-Fi : l'app trouve l'API toute seule à l'adresse de l'ordinateur, sur le port 3000. Sinon, définissez `EXPO_PUBLIC_API_URL` dans `apps/mobile/.env`.
 
 Pour tester dans un navigateur : `pnpm --filter mobile exec expo start --web`.
+
+### E-mails en développement
+
+Les e-mails (codes de vérification) n'arrivent pas dans une vraie boîte : Mailpit les capture et les affiche sur http://localhost:8025. En production, renseignez un vrai serveur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) dans `apps/api/.env`.
 
 ### Comptes de démonstration
 
@@ -103,6 +107,7 @@ Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultan�
 | BF6 Le conducteur augmente le prix | `offers.service.ts`, écran `request/[id].tsx` |
 | F7 Gestion des utilisateurs | `apps/api/src/admin`, écrans `admin/` |
 | F8 Vérification du permis | envoi de photo, validation manuelle par l'admin |
+| Vérification de l'e-mail | code à 6 chiffres (15 min, 5 essais), badge « E-mail vérifié », facultatif : `apps/api/src/email` |
 | BNF2 Sécurité | argon2, JWT, rôles, photos de permis non publiques, limite de tentatives de connexion |
 | BNF4 Fiabilité | mises à jour conditionnelles en transaction, clé d'idempotence à la publication |
 

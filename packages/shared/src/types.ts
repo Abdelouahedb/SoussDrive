@@ -23,6 +23,8 @@ export interface PublicUserDto {
   role: Role;
   ratingAvg: number;
   ratingCount: number;
+  /** Badge « E-mail vérifié » : l'utilisateur a confirmé son adresse avec le code reçu. */
+  emailVerified: boolean;
   vehicle: VehicleDto | null;
   licenseStatus: LicenseStatus | null;
 }

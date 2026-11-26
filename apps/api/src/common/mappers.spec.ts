@@ -7,6 +7,7 @@ const user = (id: string, phone: string) => ({
   ratingAvg: 4.26,
   ratingCount: 3,
   phone,
+  emailVerifiedAt: null,
   driverProfile: null,
 });
 

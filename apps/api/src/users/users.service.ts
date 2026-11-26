@@ -6,12 +6,16 @@ import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Prisma } from '../generated/prisma/client.js';
 import { publicUserSelect, toMe, toPublicUser } from '../common/mappers.js';
+import { EmailVerificationService } from '../email/email-verification.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UPLOAD_ROOT } from './uploads.js';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emailVerification: EmailVerificationService,
+  ) {}
 
   async me(id: string): Promise<MeDto> {
     const user = await this.prisma.user.findUnique({ where: { id }, include: { driverProfile: true } });
@@ -24,12 +28,17 @@ export class UsersService {
     if (!user) throw new NotFoundException('Compte introuvable.');
     if (data.vehicle && user.role !== 'DRIVER') throw new BadRequestException('Seuls les conducteurs ont un véhicule.');
     const v = data.vehicle;
+    const emailChanged = data.email !== undefined && data.email.toLowerCase() !== user.email;
     try {
       await this.prisma.user.update({
         where: { id },
         data: {
           fullName: data.fullName,
-          email: data.email,
+          email: data.email?.toLowerCase(),
+          // Nouvelle adresse = nouvelle vérification.
+          ...(emailChanged
+            ? { emailVerifiedAt: null, emailCodeHash: null, emailCodeExpiresAt: null, emailCodeAttempts: 0 }
+            : {}),
           driverProfile: v
             ? {
                 upsert: {
@@ -46,6 +55,17 @@ export class UsersService {
       }
       throw err;
     }
+    if (emailChanged) void this.emailVerification.sendCodeQuietly(id);
+    return this.me(id);
+  }
+
+  /** Envoie (ou renvoie) le code de vérification à l'adresse du profil. */
+  async sendEmailCode(id: string): Promise<void> {
+    await this.emailVerification.sendCode(id);
+  }
+
+  async verifyEmail(id: string, code: string): Promise<MeDto> {
+    await this.emailVerification.verify(id, code);
     return this.me(id);
   }
 

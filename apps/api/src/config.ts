@@ -16,4 +16,12 @@ export const config = {
   osrmUrl: process.env.OSRM_URL ?? 'https://router.project-osrm.org',
   publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3000}`,
   uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
+  smtp: {
+    host: process.env.SMTP_HOST ?? 'localhost',
+    port: Number(process.env.SMTP_PORT ?? 1025),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || undefined,
+    pass: process.env.SMTP_PASS || undefined,
+  },
+  mailFrom: process.env.MAIL_FROM ?? 'SoussDrive <no-reply@soussdrive.local>',
 } as const;

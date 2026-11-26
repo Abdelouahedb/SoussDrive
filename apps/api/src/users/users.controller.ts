@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -10,7 +11,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { updateProfileSchema } from '@soussdrive/shared';
+import { Throttle } from '@nestjs/throttler';
+import { updateProfileSchema, verifyEmailSchema } from '@soussdrive/shared';
 import type { z } from 'zod';
 import { CurrentUser, Roles, type AuthUser } from '../common/auth.decorators.js';
 import { uuidParam } from '../common/params.js';
@@ -29,6 +31,21 @@ export class UsersController {
   @Patch('me')
   update(@CurrentUser() user: AuthUser, @Body({ schema: updateProfileSchema }) body: z.output<typeof updateProfileSchema>) {
     return this.users.update(user.id, body);
+  }
+
+  /** Envoie un code à 6 chiffres à l'adresse e-mail du profil. */
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('me/email/send-code')
+  @HttpCode(204)
+  sendEmailCode(@CurrentUser() user: AuthUser) {
+    return this.users.sendEmailCode(user.id);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('me/email/verify')
+  @HttpCode(200)
+  verifyEmail(@CurrentUser() user: AuthUser, @Body({ schema: verifyEmailSchema }) body: z.output<typeof verifyEmailSchema>) {
+    return this.users.verifyEmail(user.id, body.code);
   }
 
   @Roles('DRIVER')

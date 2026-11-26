@@ -14,5 +14,13 @@ services:
       test: ["CMD-SHELL", "pg_isready -U soussdrive"]
       interval: 5s
       retries: 10
+  # Boîte de réception de développement : les e-mails envoyés par l'API arrivent ici
+  # (interface sur http://localhost:8025), aucun n'est réellement distribué.
+  mail:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 volumes:
   pgdata:

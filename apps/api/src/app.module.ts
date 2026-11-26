@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './common/auth.guard.js';
+import { EmailModule } from './email/email.module.js';
 import { HealthController } from './health.controller.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
@@ -20,6 +21,7 @@ import { UsersModule } from './users/users.module.js';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
     RealtimeModule,
+    EmailModule,
     PricingModule,
     AuthModule,
     UsersModule,

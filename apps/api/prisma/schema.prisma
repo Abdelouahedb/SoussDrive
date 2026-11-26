@@ -58,6 +58,12 @@ model User {
   fullName     String
   phone        String   @unique
   email        String?  @unique
+  /// Date de confirmation de l'adresse e-mail (null = non vérifiée). Remise à null si l'e-mail change.
+  emailVerifiedAt    DateTime?
+  /// Empreinte du code à 6 chiffres envoyé par e-mail (jamais le code en clair).
+  emailCodeHash      String?
+  emailCodeExpiresAt DateTime?
+  emailCodeAttempts  Int       @default(0)
   passwordHash String
   role         Role
   isActive     Boolean  @default(true)

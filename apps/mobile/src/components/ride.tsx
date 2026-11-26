@@ -9,6 +9,7 @@ import {
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDeparture, formatKm, plural } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
+import { VerifiedEmailBadge } from './email-verification';
 import { Avatar, Pill, Stars, T } from './ui';
 
 /** Départ et arrivée reliés par un trait, comme sur un billet. */
@@ -173,7 +174,10 @@ export function PersonRow({ person, caption }: { person: PublicUserDto; caption?
       <Avatar name={person.fullName} />
       <View style={{ flex: 1, gap: 2 }}>
         <T variant="bodyStrong">{person.fullName}</T>
-        <Stars value={person.ratingAvg} count={person.ratingCount} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' }}>
+          <Stars value={person.ratingAvg} count={person.ratingCount} />
+          {person.emailVerified ? <VerifiedEmailBadge /> : null}
+        </View>
         {person.vehicle ? (
           <T variant="small" color={colors.stone}>
             {person.vehicle.model}, plaque {person.vehicle.plate}

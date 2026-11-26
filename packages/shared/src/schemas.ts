@@ -64,6 +64,19 @@ export const updateProfileSchema = z.object({
 });
 export type UpdateProfileInput = z.input<typeof updateProfileSchema>;
 
+/** Durée de validité du code de vérification envoyé par e-mail. */
+export const EMAIL_CODE_TTL_MINUTES = 15;
+/** Nombre d'essais avant qu'un nouveau code soit nécessaire. */
+export const EMAIL_CODE_MAX_ATTEMPTS = 5;
+
+export const verifyEmailSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Le code contient 6 chiffres.'),
+});
+export type VerifyEmailInput = z.input<typeof verifyEmailSchema>;
+
 export const pointSchema = z.object({
   label: z.string().trim().min(2, 'Choisissez un lieu.').max(120),
   lat: z.number().min(-90).max(90),

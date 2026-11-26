@@ -16,6 +16,7 @@ export const publicUserSelect = {
   ratingAvg: true,
   ratingCount: true,
   phone: true,
+  emailVerifiedAt: true,
   driverProfile: true,
 } satisfies Prisma.UserSelect;
 
@@ -29,6 +30,7 @@ export function toPublicUser(u: PublicUserRow): PublicUserDto {
     role: u.role,
     ratingAvg: Math.round(u.ratingAvg * 10) / 10,
     ratingCount: u.ratingCount,
+    emailVerified: u.emailVerifiedAt !== null,
     vehicle: p ? { type: p.vehicleType, model: p.vehicleModel, plate: p.plate, seats: p.seats } : null,
     licenseStatus: p ? p.licenseStatus : null,
   };
