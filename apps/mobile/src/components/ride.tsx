@@ -48,43 +48,6 @@ export function Price({ value, size = 'md', color = colors.ink }: { value: numbe
   );
 }
 
-/**
- * Jauge du prix proposé par rapport au prix minimum : en dessous, la course n'est pas rentable
- * pour le conducteur ; plus on monte, plus la demande est attractive.
- */
-export function PriceGauge({ price, min }: { price: number; min: number }) {
-  const max = Math.max(min * 2, price);
-  const pct = Math.min(1, Math.max(0, (price - min) / (max - min || 1)));
-  const below = price < min;
-  const label = below
-    ? `${min - price} MAD sous le minimum`
-    : pct < 0.15
-      ? 'Au prix minimum'
-      : pct < 0.5
-        ? 'Prix correct'
-        : 'Prix attractif pour les conducteurs';
-  return (
-    <View style={{ gap: space.xs }}>
-      <View style={styles.gaugeTrack}>
-        <View
-          style={[
-            styles.gaugeFill,
-            { width: `${Math.max(4, pct * 100)}%`, backgroundColor: below ? colors.pomegranate : colors.saffron },
-          ]}
-        />
-      </View>
-      <View style={[styles.priceRow, { justifyContent: 'space-between' }]}>
-        <T variant="caption" color={below ? colors.pomegranate : colors.stone}>
-          {label}
-        </T>
-        <T variant="caption" color={colors.stone}>
-          Minimum {min} MAD
-        </T>
-      </View>
-    </View>
-  );
-}
-
 const statusTone: Record<RequestStatus, 'neutral' | 'saffron' | 'argan' | 'danger' | 'ink'> = {
   OPEN: 'saffron',
   MATCHED: 'ink',
@@ -258,8 +221,6 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2.5, backgroundColor: colors.surface },
   rail: { flex: 1, width: 2, backgroundColor: colors.ink, marginVertical: 2, minHeight: 14 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  gaugeTrack: { height: 8, borderRadius: radius.pill, backgroundColor: colors.line, overflow: 'hidden' },
-  gaugeFill: { height: '100%', borderRadius: radius.pill },
   ticket: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

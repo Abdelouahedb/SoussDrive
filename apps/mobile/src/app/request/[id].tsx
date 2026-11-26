@@ -288,7 +288,7 @@ function DriverActions({ r }: { r: RideRequestDto }) {
             <>
               <View style={styles.between}>
                 <Price value={price} size="md" />
-                <Stepper label="votre prix" value={price} onChange={setPrice} min={r.priceMad} max={r.priceMad * 3} step={5} hideValue />
+                <Stepper label="votre prix" value={price} onChange={setPrice} min={r.priceMad} max={r.priceMad * 3} step={1} hideValue />
               </View>
               <Button
                 label={pending ? 'Modifier mon offre' : `Proposer ${price} MAD`}

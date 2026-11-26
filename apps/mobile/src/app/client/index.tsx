@@ -13,7 +13,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DepartureField, Stepper, defaultDeparture } from '@/components/pickers';
 import { PlaceField } from '@/components/place-field';
-import { Price, PriceGauge } from '@/components/ride';
+import { PriceSlider } from '@/components/price-slider';
+import { Price } from '@/components/ride';
 import { Button, Card, ErrorText, Field, Screen, Segmented, T } from '@/components/ui';
 import { useQuote } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
@@ -173,20 +174,8 @@ export default function NewRequest() {
           <ErrorText>Le prix minimum n’a pas pu être calculé. Vérifiez votre connexion.</ErrorText>
         ) : (
           <>
-            <View style={styles.priceRow}>
-              <Price value={price} size="lg" />
-              <Stepper
-                label="le prix"
-                value={price}
-                onChange={setPrice}
-                min={min ?? 0}
-                max={(min ?? 0) * 5}
-                step={5}
-                format={(v) => `${v} MAD`}
-                hideValue
-              />
-            </View>
-            <PriceGauge price={price} min={min ?? 0} />
+            <Price value={price} size="lg" />
+            <PriceSlider value={price} min={min ?? 0} onChange={setPrice} />
             <T variant="caption" color={colors.stone}>
               {formatKm(quote.data!.distanceKm)}
               {quote.data!.distanceSource === 'estimate' ? ' (distance estimée)' : ''} : {String(quote.data!.litres).replace(".", ",")} L de
@@ -231,5 +220,4 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   priceCard: { borderColor: colors.saffron, borderWidth: 1.5 },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });
