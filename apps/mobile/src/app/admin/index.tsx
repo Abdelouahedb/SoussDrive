@@ -1,16 +1,20 @@
 import type { AdminUserDto } from '@soussdrive/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, EmptyState, ErrorText, Loading, Screen, SectionTitle, T } from '@/components/ui';
 import { useAdminStats, useAdminUsers } from '@/hooks/api-hooks';
 import { api, ApiError, session } from '@/lib/api';
+import { confirmAction } from '@/lib/confirm';
+import { useAuth } from '@/providers/auth';
 import { API_URL } from '@/lib/config';
 import { formatMad, formatPhone } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
 
 export default function AdminDashboard() {
+  const askSignOut = useAskSignOut();
   const stats = useAdminStats();
   const pending = useAdminUsers({ pendingLicense: true });
   const s = stats.data;
@@ -23,7 +27,10 @@ export default function AdminDashboard() {
         void pending.refetch();
       }}
     >
-      <T variant="h1">Tableau de bord</T>
+      <View style={styles.header}>
+        <T variant="h1">Tableau de bord</T>
+        <SignOutButton />
+      </View>
       {stats.isLoading ? <Loading /> : null}
       {s ? (
         <View style={styles.grid}>
@@ -40,7 +47,34 @@ export default function AdminDashboard() {
         <EmptyState icon="shield-checkmark-outline" title="Rien à vérifier" body="Les nouveaux permis envoyés par les conducteurs apparaîtront ici." />
       ) : null}
       {pending.data?.map((u) => <LicenseCard key={u.id} user={u} />)}
+
+      <Button label="Se déconnecter" kind="danger" icon="log-out-outline" onPress={askSignOut} />
     </Screen>
+  );
+}
+
+function useAskSignOut() {
+  const { signOut } = useAuth();
+  return async () => {
+    if (await confirmAction('Se déconnecter ?', 'Vous devrez saisir à nouveau votre numéro et votre mot de passe.', 'Se déconnecter')) {
+      await signOut();
+    }
+  };
+}
+
+/** Icône de déconnexion dans l'en-tête (le libellé complet est en bas de l'écran). */
+function SignOutButton() {
+  const ask = useAskSignOut();
+  return (
+    <Pressable
+      onPress={ask}
+      accessibilityRole="button"
+      accessibilityLabel="Se déconnecter"
+      hitSlop={8}
+      style={({ pressed }) => [styles.signOut, pressed && { backgroundColor: colors.pomegranateSoft }]}
+    >
+      <Ionicons name="log-out-outline" size={22} color={colors.pomegranate} />
+    </Pressable>
   );
 }
 
@@ -102,6 +136,16 @@ function LicenseCard({ user }: { user: AdminUserDto }) {
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  signOut: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.pomegranateSoft,
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   stat: {
     flexGrow: 1,
