@@ -34,3 +34,19 @@ export function formatPhone(p: string): string {
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n > 1 ? many : one}`;
 }
+
+/** « 7 min » ou « 1 h 05 ». */
+export function formatDuration(min: number | null | undefined): string | null {
+  if (min === null || min === undefined) return null;
+  if (min < 60) return `${Math.max(1, Math.round(min))} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
+}
+
+/** « À 3,4 km de vous, environ 7 min ». */
+export function formatAway(km: number | null | undefined, min: number | null | undefined, who = 'de vous'): string | null {
+  if (km === null || km === undefined) return null;
+  const d = km < 0.1 ? 'Sur place' : `À ${formatKm(km)} ${who}`;
+  const t = formatDuration(min);
+  return t && km >= 0.1 ? `${d}, environ ${t}` : d;
+}

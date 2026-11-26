@@ -1,111 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { searchPlaces, type PointInput } from '@soussdrive/shared';
-import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDeparture } from '@/lib/format';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 import { T, type IconName } from './ui';
-
-/** Champ de lieu : ouvre une liste des villes du Souss, filtrable au clavier. */
-export function PlaceField({
-  label,
-  value,
-  onChange,
-  icon,
-  exclude,
-  error,
-}: {
-  label: string;
-  value: PointInput | null;
-  onChange: (p: PointInput) => void;
-  icon: IconName;
-  exclude?: string;
-  error?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const results = useMemo(() => searchPlaces(query).filter((p) => p.name !== exclude), [query, exclude]);
-
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label} : ${value?.label ?? 'non choisi'}`}
-        onPress={() => setOpen(true)}
-        style={[styles.field, error ? { borderColor: colors.pomegranate } : null]}
-      >
-        <Ionicons name={icon} size={20} color={colors.ink} />
-        <View style={{ flex: 1 }}>
-          <T variant="caption" color={colors.stone}>
-            {label}
-          </T>
-          <T variant="bodyStrong" color={value ? colors.ink : colors.stoneLight} numberOfLines={1}>
-            {value?.label ?? 'Choisir un lieu'}
-          </T>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.stoneLight} />
-      </Pressable>
-      {error ? (
-        <T variant="small" color={colors.pomegranate}>
-          {error}
-        </T>
-      ) : null}
-
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.lime }}>
-          <View style={styles.modalHeader}>
-            <T variant="h2">{label}</T>
-            <Pressable accessibilityRole="button" accessibilityLabel="Fermer" onPress={() => setOpen(false)} hitSlop={12}>
-              <Ionicons name="close" size={28} color={colors.ink} />
-            </Pressable>
-          </View>
-          <View style={{ paddingHorizontal: space.lg }}>
-            <TextInput
-              autoFocus
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Ville, quartier…"
-              placeholderTextColor={colors.stoneLight}
-              accessibilityLabel="Rechercher un lieu"
-              style={styles.search}
-            />
-          </View>
-          <FlatList
-            data={results}
-            keyExtractor={(p) => p.id}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: space.lg, gap: space.xs }}
-            ListEmptyComponent={
-              <T variant="small" color={colors.stone}>
-                Aucun lieu ne correspond. Essayez le nom de la ville la plus proche.
-              </T>
-            }
-            renderItem={({ item }) => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  onChange({ label: item.name, lat: item.lat, lng: item.lng });
-                  setOpen(false);
-                  setQuery('');
-                }}
-                style={({ pressed }) => [styles.placeRow, pressed && { backgroundColor: colors.line }]}
-              >
-                <Ionicons name="location-outline" size={20} color={colors.stone} />
-                <View>
-                  <T variant="bodyStrong">{item.name}</T>
-                  <T variant="small" color={colors.stone}>
-                    {item.region}
-                  </T>
-                </View>
-              </Pressable>
-            )}
-          />
-        </SafeAreaView>
-      </Modal>
-    </>
-  );
-}
 
 /** Petits boutons − / + autour d'une valeur. */
 export function Stepper({
@@ -247,30 +144,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: space.lg,
-  },
-  search: {
-    minHeight: 52,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    backgroundColor: colors.surface,
-    paddingHorizontal: space.lg,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  placeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
   },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   stepBtn: {

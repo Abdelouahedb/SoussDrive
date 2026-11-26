@@ -6,5 +6,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    // Les tests appellent de vrais services en ligne (OSRM) : on leur laisse du temps.
+    testTimeout: 30_000,
   },
 });

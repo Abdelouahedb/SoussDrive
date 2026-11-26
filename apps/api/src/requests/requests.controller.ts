@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { createOfferSchema, createRequestSchema, requestFeedQuerySchema } from '@soussdrive/shared';
+import { createOfferSchema, createRequestSchema, locationSchema, requestFeedQuerySchema } from '@soussdrive/shared';
 import type { z } from 'zod';
 import { CurrentUser, Roles, type AuthUser } from '../common/auth.decorators.js';
 import { uuidParam } from '../common/params.js';
@@ -30,7 +30,7 @@ export class RequestsController {
   @Roles('DRIVER')
   @Get('feed')
   feed(@CurrentUser() user: AuthUser, @Query({ schema: requestFeedQuerySchema }) q: z.output<typeof requestFeedQuerySchema>) {
-    return this.requests.feed(user.id, q.near);
+    return this.requests.feed(user.id, q);
   }
 
   @Roles('DRIVER')
@@ -93,6 +93,18 @@ export class RequestsController {
   @HttpCode(204)
   release(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
     return this.lifecycle.release(id, user.id);
+  }
+
+  /** Le conducteur choisi partage sa position (toutes les ~10 s pendant que l'app est ouverte). */
+  @Roles('DRIVER')
+  @Post(':id/location')
+  @HttpCode(204)
+  location(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuidParam) id: string,
+    @Body({ schema: locationSchema }) body: z.output<typeof locationSchema>,
+  ) {
+    return this.lifecycle.updateDriverLocation(id, user.id, body);
   }
 
   @Roles('CLIENT')

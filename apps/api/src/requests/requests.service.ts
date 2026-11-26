@@ -12,6 +12,7 @@ import type { AuthUser } from '../common/auth.decorators.js';
 import { requestInclude, toRequest } from '../common/mappers.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PricingService } from '../pricing/pricing.service.js';
+import { RoutingService } from '../pricing/routing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 
@@ -26,6 +27,7 @@ export class RequestsService {
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
     private readonly realtime: RealtimeService,
+    private readonly routing: RoutingService,
   ) {}
 
   /** US3 + US4 : publier une demande. Le prix minimum est recalculé ici, jamais pris de l'app. */
@@ -85,7 +87,11 @@ export class RequestsService {
    * BF5 : demandes ouvertes que ce conducteur peut prendre (même type de véhicule, assez de places),
    * sans celles qu'il a refusées. Triées par date de départ.
    */
-  async feed(driverId: string, near?: string): Promise<RideRequestDto[]> {
+  async feed(
+    driverId: string,
+    opts: { near?: string; lat?: number; lng?: number; sort?: 'departure' | 'distance' } = {},
+  ): Promise<RideRequestDto[]> {
+    const { near } = opts;
     const profile = await this.prisma.driverProfile.findUnique({ where: { userId: driverId } });
     if (!profile) throw new ForbiddenException('Complétez d’abord votre profil conducteur.');
 
@@ -109,7 +115,21 @@ export class RequestsService {
       orderBy: { departureAt: 'asc' },
       take: 50,
     });
-    return rows.map((r) => toRequest(r, driverId));
+    const dtos = rows.map((r) => toRequest(r, driverId));
+
+    // Distance routière réelle entre le conducteur et le point de départ de chaque client.
+    if (opts.lat !== undefined && opts.lng !== undefined && dtos.length) {
+      const legs = await this.routing.fromOneToMany(
+        { lat: opts.lat, lng: opts.lng },
+        dtos.map((d) => d.origin),
+      );
+      dtos.forEach((d, i) => {
+        d.pickupDistanceKm = legs[i]!.distanceKm;
+        d.pickupEtaMin = legs[i]!.durationMin;
+      });
+      if (opts.sort === 'distance') dtos.sort((a, b) => (a.pickupDistanceKm ?? 0) - (b.pickupDistanceKm ?? 0));
+    }
+    return dtos;
   }
 
   /** Courses du conducteur : celles qu'il assure et celles où son offre attend une réponse. */
@@ -142,7 +162,7 @@ export class RequestsService {
     const notify = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.rideRequest.updateMany({
         where: { id, clientId, status: { in: ['OPEN', 'MATCHED'] } },
-        data: { status: 'CANCELLED', cancelledAt: new Date() },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), driverLat: null, driverLng: null, driverLocatedAt: null, driverDistanceKm: null, driverEtaMin: null },
       });
       if (!count) throw new ConflictException('Cette demande ne peut plus être annulée.');
       const offers = await tx.offer.findMany({

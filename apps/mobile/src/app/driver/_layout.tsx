@@ -3,17 +3,22 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { RoleTabs } from '@/components/tabs';
 import { useDriverRides } from '@/hooks/api-hooks';
+import { useShareDriverLocation } from '@/hooks/use-share-location';
 import { api } from '@/lib/api';
 import { useAuth } from '@/providers/auth';
 
 export default function DriverLayout() {
-  const { setUser } = useAuth();
+  const { setUser, user } = useAuth();
   const { data } = useDriverRides();
   // Le statut du permis change quand l'admin le valide : on relit le profil régulièrement.
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<MeDto>('/users/me'), refetchInterval: 60_000 });
   useEffect(() => {
     if (me.data) setUser(me.data);
   }, [me.data, setUser]);
+
+  // Course en cours ou confirmée : la position du conducteur est partagée avec le client.
+  const active = data?.find((r) => (r.status === 'MATCHED' || r.status === 'IN_PROGRESS') && r.driver?.id === user?.id);
+  useShareDriverLocation(active?.id ?? null);
 
   // Pastille : courses où le conducteur doit agir (démarrer ou terminer).
   const toDo = data?.filter((r) => r.status === 'MATCHED' || r.status === 'IN_PROGRESS').length ?? 0;

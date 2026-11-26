@@ -7,7 +7,7 @@ import {
   type RideRequestDto,
 } from '@soussdrive/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatDeparture, formatKm, plural } from '@/lib/format';
+import { formatAway, formatDeparture, formatKm, plural } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
 import { VerifiedEmailBadge } from './email-verification';
 import { Avatar, Pill, Stars, T } from './ui';
@@ -138,6 +138,12 @@ export function RequestCard({
           {badge}
         </View>
         <RouteLine from={r.origin.label} to={r.destination.label} compact />
+        {perspective === 'driver' && r.pickupDistanceKm !== null ? (
+          <View style={styles.away}>
+            <Ionicons name="navigate" size={14} color={colors.ink} />
+            <T variant="smallStrong">{formatAway(r.pickupDistanceKm, r.pickupEtaMin)}</T>
+          </View>
+        ) : null}
         <View style={styles.meta}>
           <Meta icon={r.vehicleType === 'CAR' ? 'car-outline' : 'bicycle-outline'} text={vehicleTypeLabel[r.vehicleType]} />
           <Meta icon="people-outline" text={plural(r.seats, 'place', 'places')} />
@@ -273,6 +279,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  away: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.saffronSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   person: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   step: { flexDirection: 'row', gap: space.md, minHeight: 36 },

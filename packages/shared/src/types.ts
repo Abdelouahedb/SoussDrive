@@ -90,6 +90,36 @@ export interface RideRequestDto {
   counterpartPhone: string | null;
   /** L'utilisateur connecté a-t-il déjà noté cette course ? */
   reviewedByMe: boolean;
+  /** Fil conducteur : distance routière entre le conducteur et le point de départ du client. */
+  pickupDistanceKm: number | null;
+  pickupEtaMin: number | null;
+  /** Position en direct du conducteur choisi, visible du client et du conducteur pendant la course. */
+  driverLocation: DriverLocationDto | null;
+}
+
+export interface DriverLocationDto {
+  lat: number;
+  lng: number;
+  at: string;
+  /** Prochaine étape du conducteur : le client (avant le départ) ou la destination (pendant la course). */
+  target: 'pickup' | 'destination';
+  distanceKm: number | null;
+  etaMin: number | null;
+}
+
+export interface RouteDto {
+  distanceKm: number;
+  durationMin: number | null;
+  /** Tracé [lat, lng] ; vide si le service d'itinéraire n'a pas répondu. */
+  coordinates: [number, number][];
+  source: 'route' | 'estimate';
+}
+
+export interface PlaceResultDto {
+  label: string;
+  detail: string | null;
+  lat: number;
+  lng: number;
 }
 
 export interface MessageDto {
@@ -146,5 +176,6 @@ export const SocketEvent = {
   OFFER_NEW: 'offer:new',
   OFFER_UPDATED: 'offer:updated',
   MESSAGE_NEW: 'message:new',
+  DRIVER_LOCATION: 'driver:location',
 } as const;
 export type SocketEvent = (typeof SocketEvent)[keyof typeof SocketEvent];

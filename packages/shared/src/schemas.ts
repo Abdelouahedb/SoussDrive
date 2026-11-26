@@ -120,6 +120,32 @@ export type CreateRequestInput = z.input<typeof createRequestSchema>;
 export const requestFeedQuerySchema = z.object({
   vehicleType: z.enum(['CAR', 'MOTO']).optional(),
   near: z.string().trim().max(80).optional(),
+  /** Position actuelle du conducteur : permet de calculer la distance jusqu'à chaque client. */
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  sort: z.enum(['departure', 'distance']).optional(),
+});
+
+export const locationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+export type LocationInput = z.infer<typeof locationSchema>;
+
+export const routeQuerySchema = z.object({
+  fromLat: z.coerce.number().min(-90).max(90),
+  fromLng: z.coerce.number().min(-180).max(180),
+  toLat: z.coerce.number().min(-90).max(90),
+  toLng: z.coerce.number().min(-180).max(180),
+});
+
+export const reverseQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+});
+
+export const placeSearchQuerySchema = z.object({
+  q: z.string().trim().min(2).max(120),
 });
 
 export const createOfferSchema = z.object({

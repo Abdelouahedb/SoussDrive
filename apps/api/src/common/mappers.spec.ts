@@ -34,6 +34,11 @@ function row(status: string) {
     finalPriceMad: 95,
     note: null,
     status,
+    driverLat: 30.4,
+    driverLng: -9.55,
+    driverLocatedAt: now,
+    driverDistanceKm: 3.2,
+    driverEtaMin: 6,
     startedAt: null,
     completedAt: null,
     confirmedAt: null,
@@ -47,6 +52,15 @@ function row(status: string) {
     _count: { offers: 2 },
   };
 }
+
+describe('toRequest : position du conducteur', () => {
+  it('est visible du client et du conducteur pendant la course seulement', () => {
+    expect(toRequest(row('MATCHED') as never, 'client').driverLocation).toMatchObject({ target: 'pickup', distanceKm: 3.2 });
+    expect(toRequest(row('IN_PROGRESS') as never, 'driver').driverLocation?.target).toBe('destination');
+    expect(toRequest(row('MATCHED') as never, 'quelquun').driverLocation).toBeNull();
+    expect(toRequest(row('COMPLETED') as never, 'client').driverLocation).toBeNull();
+  });
+});
 
 describe('toRequest : confidentialité des numéros', () => {
   it('montre le numéro de l’autre partie seulement pendant la course', () => {

@@ -88,6 +88,19 @@ export function toRequest(r: RequestRow, viewerId: string): RideRequestDto {
   if (canContact && isDriver) counterpartPhone = r.client.phone;
 
   const myOffer = r.offers[0];
+  // Position en direct : seulement pour le client et le conducteur choisi, et seulement pendant la course.
+  const tracking = r.status === 'MATCHED' || r.status === 'IN_PROGRESS';
+  const driverLocation =
+    tracking && (isClient || isDriver) && r.driverLat !== null && r.driverLng !== null && r.driverLocatedAt
+      ? {
+          lat: r.driverLat,
+          lng: r.driverLng,
+          at: r.driverLocatedAt.toISOString(),
+          target: r.status === 'MATCHED' ? ('pickup' as const) : ('destination' as const),
+          distanceKm: r.driverDistanceKm,
+          etaMin: r.driverEtaMin,
+        }
+      : null;
   return {
     id: r.id,
     status: r.status,
@@ -111,6 +124,9 @@ export function toRequest(r: RequestRow, viewerId: string): RideRequestDto {
     myOffer: myOffer ? toOffer(myOffer) : null,
     counterpartPhone,
     reviewedByMe: r.reviews.length > 0,
+    pickupDistanceKm: null,
+    pickupEtaMin: null,
+    driverLocation,
   };
 }
 

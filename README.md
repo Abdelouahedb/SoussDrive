@@ -24,7 +24,7 @@ Client « Confirmer l'arrivée »                  CONFIRMED → commission + no
 | Données côté app | TanStack Query + Socket.IO (mises à jour en temps réel) |
 | API | **NestJS 12** (ESM), validation Zod, JWT (accès + rafraîchissement), argon2 |
 | Base de données | **PostgreSQL 17** + Prisma 7 |
-| Distances | OSRM (OpenStreetMap, sans clé API), avec estimation de secours |
+| Cartes et distances | Leaflet + OpenStreetMap dans un DOM component Expo (marche dans Expo Go et sur le web, sans clé API), OSRM pour les itinéraires et distances réelles, Nominatim pour les adresses, expo-location pour la position |
 | Code partagé | `packages/shared` : règles de prix, schémas, types, lieux du Souss |
 | Tests | Vitest (unitaires + parcours complet contre une vraie base) |
 | Police | Uber Move Medium et Bold (`apps/mobile/assets/fonts`) |
@@ -107,6 +107,7 @@ Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultan�
 | BF6 Le conducteur augmente le prix | `offers.service.ts`, écran `request/[id].tsx` |
 | F7 Gestion des utilisateurs | `apps/api/src/admin`, écrans `admin/` |
 | F8 Vérification du permis | envoi de photo, validation manuelle par l'admin |
+| Cartes | choix du lieu sur la carte ou par adresse, itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
 | Vérification de l'e-mail | code à 6 chiffres (15 min, 5 essais), badge « E-mail vérifié », facultatif : `apps/api/src/email` |
 | BNF2 Sécurité | argon2, JWT, rôles, photos de permis non publiques, limite de tentatives de connexion |
 | BNF4 Fiabilité | mises à jour conditionnelles en transaction, clé d'idempotence à la publication |
@@ -114,6 +115,6 @@ Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultan�
 ## Pas encore fait
 
 - Notifications push : nécessitent un *development build* (`eas build`), Expo Go ne les reçoit plus sur Android.
-- Carte interactive : `react-native-maps` demande une clé Google Maps sur Android. Le choix du lieu se fait pour l'instant dans une liste des villes du Souss.
+- Partage de position en arrière-plan : la position du conducteur n'est envoyée que lorsque l'app est ouverte (l'arrière-plan demande un *development build* et une autorisation supplémentaire).
+- Les serveurs publics OpenStreetMap (tuiles, Nominatim) et OSRM sont faits pour un usage léger. Pour une vraie mise en production, passez par un fournisseur (MapTiler, Stadia…) ou hébergez-les.
 - Paiement en ligne : les courses se paient en espèces, la commission est suivie par l'admin.
-- Le serveur OSRM public est un serveur de démonstration à usage limité. En production, hébergez votre propre OSRM.

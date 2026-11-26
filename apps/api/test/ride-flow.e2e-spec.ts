@@ -84,6 +84,12 @@ describe('Parcours d’une course (e2e)', () => {
     const feed = await http().get('/requests/feed').set(auth(d1)).expect(200);
     expect(feed.body.some((r: { id: string }) => r.id === id)).toBe(true);
 
+    // Avec sa position (Inezgane), le conducteur voit la distance jusqu'au client.
+    const near = await http().get('/requests/feed?lat=30.3553&lng=-9.5368&sort=distance').set(auth(d1)).expect(200);
+    const mine = near.body.find((r: { id: string }) => r.id === id);
+    expect(mine.pickupDistanceKm).toBeGreaterThan(0);
+    expect(mine.pickupDistanceKm).toBeLessThan(40);
+
     // Un conducteur ne peut pas proposer moins ; il accepte tel quel ou propose plus.
     await http().post(`/requests/${id}/offers`).set(auth(d1)).send({ priceMad: body.priceMad - 1 }).expect(400);
     const o1 = await http().post(`/requests/${id}/offers`).set(auth(d1)).send({ priceMad: body.priceMad }).expect(201);
@@ -118,12 +124,24 @@ describe('Parcours d’une course (e2e)', () => {
     const msgs = await http().get(`/requests/${id}/messages`).set(auth(winner)).expect(200);
     expect(msgs.body).toHaveLength(1);
 
+    // Le conducteur partage sa position : le client voit sa distance jusqu'au point de départ.
+    await http().post(`/requests/${id}/location`).set(auth(winner)).send({ lat: 30.4, lng: -9.56 }).expect(204);
+    const tracked = await http().get(`/requests/${id}`).set(auth(client)).expect(200);
+    expect(tracked.body.driverLocation).toMatchObject({ lat: 30.4, lng: -9.56, target: 'pickup' });
+    expect(tracked.body.driverLocation.distanceKm).toBeGreaterThan(0);
+    // Un autre conducteur ne peut pas envoyer de position pour cette course.
+    const loser = winner === d1 ? d2 : d1;
+    await http().post(`/requests/${id}/location`).set(auth(loser)).send({ lat: 30.4, lng: -9.56 }).expect(404);
+
     // On ne peut pas terminer avant d'avoir démarré, ni confirmer avant la fin.
     await http().post(`/requests/${id}/complete`).set(auth(winner)).expect(409);
     await http().post(`/requests/${id}/start`).set(auth(winner)).expect(204);
     await http().post(`/requests/${id}/confirm`).set(auth(client)).expect(409);
     await http().post(`/requests/${id}/complete`).set(auth(winner)).expect(204);
     await http().post(`/requests/${id}/confirm`).set(auth(client)).expect(204);
+    // Plus de position conservée une fois la course finie.
+    const done = await http().get(`/requests/${id}`).set(auth(client)).expect(200);
+    expect(done.body.driverLocation).toBeNull();
 
     // Notation mutuelle, une seule fois.
     await http().post(`/requests/${id}/review`).set(auth(client)).send({ stars: 5, comment: 'Ponctuel.' }).expect(204);

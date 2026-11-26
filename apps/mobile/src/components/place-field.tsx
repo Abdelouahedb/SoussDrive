@@ -1,0 +1,309 @@
+import { Ionicons } from '@expo/vector-icons';
+import { searchPlaces, type PlaceResultDto, type PointInput } from '@soussdrive/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCurrentLocation } from '@/hooks/use-location';
+import { api } from '@/lib/api';
+import { colors, fonts, radius, space } from '@/theme/tokens';
+import { DEFAULT_CENTER, MapView } from './map/map-view';
+import { Button, ErrorText, T, type IconName } from './ui';
+
+type Mode = 'list' | 'map';
+
+interface Row {
+  key: string;
+  label: string;
+  detail: string | null;
+  lat: number;
+  lng: number;
+}
+
+const reverse = (lat: number, lng: number) =>
+  api<PlaceResultDto>(`/geo/reverse?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`);
+
+/**
+ * Champ de lieu : liste des villes du Souss, recherche d'adresses (OpenStreetMap),
+ * position actuelle ou point choisi directement sur la carte.
+ */
+export function PlaceField({
+  label,
+  value,
+  onChange,
+  icon,
+  exclude,
+  error,
+}: {
+  label: string;
+  value: PointInput | null;
+  onChange: (p: PointInput) => void;
+  icon: IconName;
+  exclude?: string;
+  error?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>('list');
+
+  const close = () => {
+    setOpen(false);
+    setMode('list');
+  };
+  const choose = (p: PointInput) => {
+    onChange(p);
+    close();
+  };
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label} : ${value?.label ?? 'non choisi'}`}
+        onPress={() => setOpen(true)}
+        style={[styles.field, error ? { borderColor: colors.pomegranate } : null]}
+      >
+        <Ionicons name={icon} size={20} color={colors.ink} />
+        <View style={{ flex: 1 }}>
+          <T variant="caption" color={colors.stone}>
+            {label}
+          </T>
+          <T variant="bodyStrong" color={value ? colors.ink : colors.stoneLight} numberOfLines={1}>
+            {value?.label ?? 'Choisir un lieu'}
+          </T>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.stoneLight} />
+      </Pressable>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+
+      <Modal visible={open} animationType="slide" onRequestClose={close}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.lime }}>
+          <View style={styles.modalHeader}>
+            {mode === 'map' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Retour à la liste" onPress={() => setMode('list')} hitSlop={12}>
+                <Ionicons name="arrow-back" size={26} color={colors.ink} />
+              </Pressable>
+            ) : null}
+            <T variant="h2" style={{ flex: 1 }}>
+              {label}
+            </T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fermer" onPress={close} hitSlop={12}>
+              <Ionicons name="close" size={28} color={colors.ink} />
+            </Pressable>
+          </View>
+          {mode === 'list' ? (
+            <PlaceList exclude={exclude} onChoose={choose} onMap={() => setMode('map')} />
+          ) : (
+            <MapPicker initial={value} onChoose={choose} />
+          )}
+        </SafeAreaView>
+      </Modal>
+    </>
+  );
+}
+
+function PlaceList({
+  exclude,
+  onChoose,
+  onMap,
+}: {
+  exclude?: string;
+  onChoose: (p: PointInput) => void;
+  onMap: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const loc = useCurrentLocation();
+  const [locating, setLocating] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 450);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const remote = useQuery({
+    queryKey: ['geo-search', debounced],
+    queryFn: () => api<PlaceResultDto[]>(`/geo/search?q=${encodeURIComponent(debounced)}`),
+    enabled: debounced.length >= 3,
+    staleTime: 10 * 60_000,
+  });
+
+  const rows = useMemo<Row[]>(() => {
+    const local: Row[] = searchPlaces(query)
+      .filter((p) => p.name !== exclude)
+      .map((p) => ({ key: p.id, label: p.name, detail: p.region, lat: p.lat, lng: p.lng }));
+    const seen = new Set(local.map((r) => r.label));
+    const found: Row[] = (debounced.length >= 3 ? (remote.data ?? []) : [])
+      .filter((p) => !seen.has(p.label))
+      .map((p, i) => ({ key: `r${i}`, label: p.label, detail: p.detail, lat: p.lat, lng: p.lng }));
+    return [...local, ...found];
+  }, [query, debounced, exclude, remote.data]);
+
+  const useMyPosition = async () => {
+    setLocating(true);
+    const c = await loc.locate();
+    if (c) {
+      try {
+        const place = await reverse(c.lat, c.lng);
+        onChoose({ label: place.label, lat: c.lat, lng: c.lng });
+      } catch {
+        onChoose({ label: 'Ma position', lat: c.lat, lng: c.lng });
+      }
+    }
+    setLocating(false);
+  };
+
+  return (
+    <>
+      <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
+        <TextInput
+          autoFocus
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Ville, quartier, adresse…"
+          placeholderTextColor={colors.stoneLight}
+          accessibilityLabel="Rechercher un lieu"
+          style={styles.search}
+        />
+        <View style={styles.shortcuts}>
+          <Button label="Ma position" icon="locate" kind="ghost" style={{ flex: 1, paddingHorizontal: space.sm }} onPress={useMyPosition} loading={locating} />
+          <Button label="Sur la carte" icon="map" kind="ghost" style={{ flex: 1 }} onPress={onMap} />
+        </View>
+        {loc.error ? <ErrorText>{loc.error}</ErrorText> : null}
+      </View>
+      <FlatList
+        data={rows}
+        keyExtractor={(r) => r.key}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: space.lg, gap: space.xs }}
+        ListFooterComponent={
+          remote.isFetching ? <ActivityIndicator color={colors.ink} style={{ marginTop: space.md }} /> : undefined
+        }
+        ListEmptyComponent={
+          !remote.isFetching ? (
+            <T variant="small" color={colors.stone}>
+              Aucun lieu ne correspond. Essayez une autre orthographe ou choisissez le point sur la carte.
+            </T>
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onChoose({ label: item.label, lat: item.lat, lng: item.lng })}
+            style={({ pressed }) => [styles.placeRow, pressed && { backgroundColor: colors.line }]}
+          >
+            <Ionicons name="location-outline" size={20} color={colors.stone} />
+            <View style={{ flex: 1 }}>
+              <T variant="bodyStrong" numberOfLines={1}>
+                {item.label}
+              </T>
+              {item.detail ? (
+                <T variant="small" color={colors.stone} numberOfLines={1}>
+                  {item.detail}
+                </T>
+              ) : null}
+            </View>
+          </Pressable>
+        )}
+      />
+    </>
+  );
+}
+
+/** Choix d'un point précis : on touche la carte, l'adresse s'affiche, on confirme. */
+function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose: (p: PointInput) => void }) {
+  const [center, setCenter] = useState(initial ? { lat: initial.lat, lng: initial.lng } : DEFAULT_CENTER);
+  const [pin, setPin] = useState<PointInput | null>(initial);
+  const [resolving, setResolving] = useState(false);
+  const loc = useCurrentLocation();
+
+  const pick = async (lat: number, lng: number) => {
+    setPin({ label: 'Recherche de l’adresse…', lat, lng });
+    setResolving(true);
+    try {
+      const place = await reverse(lat, lng);
+      setPin({ label: place.label, lat, lng });
+    } catch {
+      setPin({ label: `Point ${lat.toFixed(4)}, ${lng.toFixed(4)}`, lat, lng });
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const goToMe = async () => {
+    const c = await loc.locate();
+    if (c) {
+      setCenter(c);
+      await pick(c.lat, c.lng);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <MapView
+        height="100%"
+        style={{ flex: 1, borderRadius: 0 }}
+        center={center}
+        zoom={14}
+        markers={pin ? [{ id: 'pick', lat: pin.lat, lng: pin.lng, kind: 'pick' }] : []}
+        onPick={pick}
+      />
+      <View style={styles.pickPanel}>
+        <T variant="caption" color={colors.stone}>
+          {pin ? 'Point choisi' : 'Touchez la carte pour placer le point de rendez-vous'}
+        </T>
+        {pin ? (
+          <T variant="h3" numberOfLines={2}>
+            {pin.label}
+          </T>
+        ) : null}
+        {loc.error ? <ErrorText>{loc.error}</ErrorText> : null}
+        <View style={styles.shortcuts}>
+          <Button label="Ma position" icon="locate" kind="ghost" style={{ flex: 1, paddingHorizontal: space.sm }} onPress={goToMe} loading={loc.loading} />
+          <Button
+            label="Choisir ce point"
+            style={{ flex: 1.3 }}
+            disabled={!pin || resolving}
+            onPress={() => pin && onChoose(pin)}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  search: {
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+    backgroundColor: colors.surface,
+    paddingHorizontal: space.lg,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  shortcuts: { flexDirection: 'row', gap: space.sm },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md },
+  pickPanel: {
+    backgroundColor: colors.surface,
+    padding: space.lg,
+    gap: space.sm,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    marginTop: -radius.lg,
+  },
+});

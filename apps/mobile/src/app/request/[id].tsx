@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Stepper } from '@/components/pickers';
 import { PersonRow, Price, RideProgress, RouteLine, StatusPill } from '@/components/ride';
+import { RideMap } from '@/components/ride-map';
 import { Button, Card, ErrorText, Loading, Pill, Screen, SectionTitle, T } from '@/components/ui';
 import { useOffers, useRequest, useRequestAction } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
@@ -75,6 +76,8 @@ export default function RequestDetail() {
           </View>
         ) : null}
       </Card>
+
+      {r.status !== 'CANCELLED' ? <RideMap r={r} viewerId={user?.id} /> : null}
 
       {isClient ? <ClientActions r={r} /> : <DriverActions r={r} />}
 

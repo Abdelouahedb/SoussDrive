@@ -30,6 +30,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on(SocketEvent.REQUEST_UPDATED, refreshRequest);
     socket.on(SocketEvent.OFFER_NEW, refreshRequest);
     socket.on(SocketEvent.OFFER_UPDATED, refreshRequest);
+    // Position du conducteur : seule la fiche de la course est relue.
+    socket.on(SocketEvent.DRIVER_LOCATION, (p: { requestId: string }) => {
+      void qc.invalidateQueries({ queryKey: ['request', p.requestId], exact: true });
+    });
     socket.on(SocketEvent.MESSAGE_NEW, (m: MessageDto) => {
       qc.setQueryData<MessageDto[]>(['messages', m.requestId], (prev) =>
         prev && !prev.some((x) => x.id === m.id) ? [...prev, m] : prev,

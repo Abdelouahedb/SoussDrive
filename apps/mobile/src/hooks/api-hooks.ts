@@ -10,6 +10,7 @@ import type {
   QuoteInput,
   ReviewDto,
   RideRequestDto,
+  RouteDto,
 } from '@soussdrive/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -24,10 +25,20 @@ export const useMyRequests = () =>
     refetchInterval: POLL,
   });
 
-export const useFeed = (near?: string) =>
+export const useFeed = (opts: { near?: string; lat?: number; lng?: number; sort?: 'departure' | 'distance' } = {}) =>
   useQuery({
-    queryKey: ['requests', 'feed', near ?? ''],
-    queryFn: () => api<RideRequestDto[]>(`/requests/feed${near ? `?near=${encodeURIComponent(near)}` : ''}`),
+    queryKey: ['requests', 'feed', opts],
+    queryFn: () => {
+      const qs = new URLSearchParams();
+      if (opts.near) qs.set('near', opts.near);
+      if (opts.lat !== undefined && opts.lng !== undefined) {
+        // Arrondi à ~100 m : la position n'a pas besoin d'être plus précise pour trier les demandes.
+        qs.set('lat', opts.lat.toFixed(3));
+        qs.set('lng', opts.lng.toFixed(3));
+      }
+      if (opts.sort) qs.set('sort', opts.sort);
+      return api<RideRequestDto[]>(`/requests/feed?${qs.toString()}`);
+    },
     refetchInterval: POLL,
     placeholderData: keepPreviousData,
   });
@@ -77,6 +88,20 @@ export const useQuote = (input: QuoteInput | null) =>
     queryFn: () => api<QuoteDto>('/pricing/quote', { body: input }),
     enabled: !!input,
     staleTime: 5 * 60_000,
+  });
+
+type Pt = { lat: number; lng: number };
+
+/** Itinéraire routier réel (tracé, distance, durée) entre deux points. */
+export const useRoute = (from: Pt | null | undefined, to: Pt | null | undefined) =>
+  useQuery({
+    queryKey: ['route', from?.lat, from?.lng, to?.lat, to?.lng],
+    queryFn: () =>
+      api<RouteDto>(
+        `/geo/route?fromLat=${from!.lat}&fromLng=${from!.lng}&toLat=${to!.lat}&toLng=${to!.lng}`,
+      ),
+    enabled: !!from && !!to,
+    staleTime: 30 * 60_000,
   });
 
 export const usePricingSettings = () =>

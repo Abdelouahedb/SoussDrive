@@ -125,6 +125,14 @@ model RideRequest {
   note          String?
   status        RequestStatus @default(OPEN)
 
+  /// Dernière position partagée par le conducteur choisi (pendant MATCHED et IN_PROGRESS uniquement).
+  driverLat        Float?
+  driverLng        Float?
+  driverLocatedAt  DateTime?
+  /// Distance routière et durée entre le conducteur et sa prochaine étape (client, puis destination).
+  driverDistanceKm Float?
+  driverEtaMin     Float?
+
   startedAt   DateTime?
   completedAt DateTime?
   confirmedAt DateTime?
