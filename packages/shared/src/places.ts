@@ -1,5 +1,16 @@
 /**
- * Lieux proposés par défaut dans la région Souss-Massa et autour.
+ * Rectangle qui englobe la région Souss-Massa (limites OpenStreetMap). Il déborde un peu sur les
+ * régions voisines : la recherche d'adresses filtre aussi sur le nom de la région.
+ */
+export const SOUSS_MASSA_BOUNDS = { south: 28.31, north: 31.17, west: -10.01, east: -6.35 } as const;
+
+export function isInSoussMassaBounds(p: { lat: number; lng: number }): boolean {
+  const b = SOUSS_MASSA_BOUNDS;
+  return p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east;
+}
+
+/**
+ * Lieux proposés par défaut dans la région Souss-Massa.
  * Coordonnées approximatives (centre-ville), suffisantes pour estimer la distance
  * et le prix minimum. L'utilisateur peut aussi chercher une adresse précise.
  */
@@ -30,12 +41,8 @@ export const SOUSS_PLACES: readonly Place[] = [
   { id: 'ait-baha', name: 'Aït Baha', region: 'Chtouka-Aït Baha', lat: 30.07, lng: -9.153 },
   { id: 'massa', name: 'Massa', region: 'Chtouka-Aït Baha', lat: 30.0006, lng: -9.6597 },
   { id: 'tiznit', name: 'Tiznit', region: 'Tiznit', lat: 29.6974, lng: -9.7316 },
+  { id: 'tata', name: 'Tata', region: 'Tata', lat: 29.7425, lng: -7.9733 },
   { id: 'tafraout', name: 'Tafraout', region: 'Tiznit', lat: 29.7208, lng: -8.975 },
-  { id: 'sidi-ifni', name: 'Sidi Ifni', region: 'Sidi Ifni', lat: 29.3797, lng: -10.173 },
-  { id: 'guelmim', name: 'Guelmim', region: 'Guelmim-Oued Noun', lat: 28.987, lng: -10.0574 },
-  { id: 'essaouira', name: 'Essaouira', region: 'Marrakech-Safi', lat: 31.5085, lng: -9.7595 },
-  { id: 'marrakech', name: 'Marrakech', region: 'Marrakech-Safi', lat: 31.6295, lng: -7.9811 },
-  { id: 'ouarzazate', name: 'Ouarzazate', region: 'Drâa-Tafilalet', lat: 30.9189, lng: -6.8934 },
 ];
 
 /** Recherche insensible à la casse et aux accents. */

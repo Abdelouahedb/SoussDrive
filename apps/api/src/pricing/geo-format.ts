@@ -64,3 +64,9 @@ export function formatPlace(p: NominatimPlace): { full: string; short: string; a
     area: [area, fallbackCity].filter(Boolean).join(', ') || null,
   };
 }
+
+/** Vrai si l'adresse OSM est dans la région Souss-Massa (champ « state », toutes écritures confondues). */
+export function isSoussMassa(p: NominatimPlace): boolean {
+  const state = p.address?.state ?? '';
+  return /souss[\s-]*massa/i.test(state);
+}

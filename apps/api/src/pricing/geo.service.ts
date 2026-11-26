@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { haversineKm, SOUSS_PLACES, type PlaceResultDto } from '@soussdrive/shared';
-import { formatPlace, type NominatimPlace } from './geo-format.js';
+import { haversineKm, SOUSS_MASSA_BOUNDS, SOUSS_PLACES, type PlaceResultDto } from '@soussdrive/shared';
+import { formatPlace, isSoussMassa, type NominatimPlace } from './geo-format.js';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 /** Nominatim demande un User-Agent qui identifie l'application, et au plus 1 requête par seconde. */
@@ -77,14 +77,26 @@ export class GeoService {
     return { label: f.full, detail: f.area, lat, lng };
   }
 
-  /** Recherche limitée au Maroc. */
+  /**
+   * Recherche limitée à la région Souss-Massa : Nominatim ne cherche que dans le rectangle
+   * de la région (bounded=1), puis on écarte ce qui appartient aux régions voisines.
+   */
   async search(q: string): Promise<PlaceResultDto[]> {
+    const b = SOUSS_MASSA_BOUNDS;
+    const viewbox = `${b.west},${b.north},${b.east},${b.south}`;
     const body = await this.get<NominatimPlace[]>(
-      `/search?format=jsonv2&addressdetails=1&countrycodes=ma&limit=8&q=${encodeURIComponent(q)}`,
+      `/search?format=jsonv2&addressdetails=1&countrycodes=ma&limit=15&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(q)}`,
     );
-    return (body ?? []).map((p) => {
+    // OSM a parfois plusieurs objets pour un même lieu (bâtiment, parking…) : une seule ligne par adresse.
+    const seen = new Set<string>();
+    const results: PlaceResultDto[] = [];
+    for (const p of (body ?? []).filter(isSoussMassa)) {
       const f = formatPlace(p);
-      return { label: f.full, detail: f.area, lat: Number(p.lat), lng: Number(p.lon) };
-    });
+      if (seen.has(f.full)) continue;
+      seen.add(f.full);
+      results.push({ label: f.full, detail: f.area, lat: Number(p.lat), lng: Number(p.lon) });
+      if (results.length === 8) break;
+    }
+    return results;
   }
 }

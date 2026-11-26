@@ -1,4 +1,4 @@
-import { formatPlace, latinOnly, MAX_LABEL } from './geo-format.js';
+import { formatPlace, isSoussMassa, latinOnly, MAX_LABEL } from './geo-format.js';
 
 // Réponse réelle de Nominatim pour un point de Talborjt (Agadir), raccourcie.
 const talborjt = {
@@ -57,5 +57,20 @@ describe('formatPlace', () => {
   it('ne dépasse jamais la longueur autorisée', () => {
     const f = formatPlace({ ...talborjt, name: 'A'.repeat(200) });
     expect(f.full.length).toBeLessThanOrEqual(MAX_LABEL);
+  });
+});
+
+describe('isSoussMassa', () => {
+  const at = (state?: string) => ({ lat: '0', lon: '0', display_name: 'x', address: state ? { state } : {} });
+
+  it('accepte la région Souss-Massa, avec ou sans les autres écritures', () => {
+    expect(isSoussMassa(at('Souss-Massa ⵙⵓⵙⵙ-ⵎⴰⵙⵙⴰ سوس-ماسة'))).toBe(true);
+    expect(isSoussMassa(at('Souss Massa'))).toBe(true);
+  });
+
+  it('écarte les régions voisines et les résultats sans région', () => {
+    expect(isSoussMassa(at('Marrakech-Safi ⵎⵕⵕⴰⴽⵛ-ⴰⵙⴼⵉ مراكش-أسفي'))).toBe(false);
+    expect(isSoussMassa(at('Guelmim-Oued Noun'))).toBe(false);
+    expect(isSoussMassa(at())).toBe(false);
   });
 });
