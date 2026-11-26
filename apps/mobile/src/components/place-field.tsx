@@ -67,7 +67,7 @@ export function PlaceField({
           <T variant="caption" color={colors.stone}>
             {label}
           </T>
-          <T variant="bodyStrong" color={value ? colors.ink : colors.stoneLight} numberOfLines={1}>
+          <T variant="bodyStrong" color={value ? colors.ink : colors.stoneLight} numberOfLines={2}>
             {value?.label ?? 'Choisir un lieu'}
           </T>
         </View>
@@ -193,10 +193,10 @@ function PlaceList({
           >
             <Ionicons name="location-outline" size={20} color={colors.stone} />
             <View style={{ flex: 1 }}>
-              <T variant="bodyStrong" numberOfLines={1}>
+              <T variant="bodyStrong" numberOfLines={2}>
                 {item.label}
               </T>
-              {item.detail ? (
+              {item.detail && !item.label.includes(item.detail) ? (
                 <T variant="small" color={colors.stone} numberOfLines={1}>
                   {item.detail}
                 </T>
@@ -213,17 +213,20 @@ function PlaceList({
 function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose: (p: PointInput) => void }) {
   const [center, setCenter] = useState(initial ? { lat: initial.lat, lng: initial.lng } : DEFAULT_CENTER);
   const [pin, setPin] = useState<PointInput | null>(initial);
+  const [area, setArea] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
   const loc = useCurrentLocation();
 
   const pick = async (lat: number, lng: number) => {
     setPin({ label: 'Recherche de l’adresse…', lat, lng });
+    setArea(null);
     setResolving(true);
     try {
       const place = await reverse(lat, lng);
       setPin({ label: place.label, lat, lng });
+      setArea(place.detail);
     } catch {
-      setPin({ label: `Point ${lat.toFixed(4)}, ${lng.toFixed(4)}`, lat, lng });
+      setPin({ label: `Point ${lat.toFixed(5)}, ${lng.toFixed(5)}`, lat, lng });
     } finally {
       setResolving(false);
     }
@@ -252,9 +255,24 @@ function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose
           {pin ? 'Point choisi' : 'Touchez la carte pour placer le point de rendez-vous'}
         </T>
         {pin ? (
-          <T variant="h3" numberOfLines={2}>
-            {pin.label}
-          </T>
+          <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
+            <Ionicons name="location" size={20} color={colors.ink} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T variant="h3" numberOfLines={3}>
+                {pin.label}
+              </T>
+              {area && !resolving && !pin.label.includes(area) ? (
+                <T variant="small" color={colors.stone}>
+                  {area}
+                </T>
+              ) : null}
+              {!resolving ? (
+                <T variant="caption" color={colors.stoneLight}>
+                  {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
+                </T>
+              ) : null}
+            </View>
+          </View>
         ) : null}
         {loc.error ? <ErrorText>{loc.error}</ErrorText> : null}
         <View style={styles.shortcuts}>

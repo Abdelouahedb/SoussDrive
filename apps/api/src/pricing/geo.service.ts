@@ -1,18 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { haversineKm, SOUSS_PLACES, type PlaceResultDto } from '@soussdrive/shared';
+import { formatPlace, type NominatimPlace } from './geo-format.js';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 /** Nominatim demande un User-Agent qui identifie l'application, et au plus 1 requête par seconde. */
 const USER_AGENT = 'SoussDrive/0.1 (projet etudiant de covoiturage)';
 const MIN_INTERVAL_MS = 1100;
 
-type NominatimPlace = {
-  lat: string;
-  lon: string;
-  name?: string;
-  display_name: string;
-  address?: Record<string, string>;
-};
 
 /**
  * Recherche d'adresses et nom d'un point touché sur la carte (géocodage OpenStreetMap / Nominatim).
@@ -59,19 +53,6 @@ export class GeoService {
     }
   }
 
-  /** Nom court d'un lieu : « Rue X, Quartier, Ville » sans le pays ni le code postal. */
-  private label(p: NominatimPlace): { label: string; detail: string | null } {
-    const a = p.address ?? {};
-    const street = [a.house_number, a.road].filter(Boolean).join(' ');
-    const area = a.neighbourhood ?? a.suburb ?? a.quarter ?? a.hamlet;
-    const city = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county;
-    const main = p.name || street || area || city || p.display_name.split(',')[0]!;
-    const rest = [street && street !== main ? street : null, area !== main ? area : null, city !== main ? city : null]
-      .filter(Boolean)
-      .join(', ');
-    return { label: main, detail: rest || null };
-  }
-
   /** Nom du lieu le plus proche parmi les villes connues, si Nominatim ne répond pas. */
   private nearestKnown(lat: number, lng: number): PlaceResultDto {
     const nearest = [...SOUSS_PLACES].sort(
@@ -91,7 +72,9 @@ export class GeoService {
       `/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`,
     );
     if (!body || body.error) return this.nearestKnown(lat, lng);
-    return { ...this.label(body), lat, lng };
+    // Point touché sur la carte : on garde l'adresse détaillée, c'est elle que verra le conducteur.
+    const f = formatPlace(body);
+    return { label: f.full, detail: f.area, lat, lng };
   }
 
   /** Recherche limitée au Maroc. */
@@ -99,6 +82,9 @@ export class GeoService {
     const body = await this.get<NominatimPlace[]>(
       `/search?format=jsonv2&addressdetails=1&countrycodes=ma&limit=8&q=${encodeURIComponent(q)}`,
     );
-    return (body ?? []).map((p) => ({ ...this.label(p), lat: Number(p.lat), lng: Number(p.lon) }));
+    return (body ?? []).map((p) => {
+      const f = formatPlace(p);
+      return { label: f.full, detail: f.area, lat: Number(p.lat), lng: Number(p.lon) };
+    });
   }
 }
