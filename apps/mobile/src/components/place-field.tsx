@@ -3,7 +3,7 @@ import { searchPlaces, type PlaceResultDto, type PointInput } from '@soussdrive/
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { api } from '@/lib/api';
 import { colors, fonts, radius, space } from '@/theme/tokens';
@@ -75,8 +75,11 @@ export function PlaceField({
       </Pressable>
       {error ? <ErrorText>{error}</ErrorText> : null}
 
-      <Modal visible={open} animationType="slide" onRequestClose={close}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.lime }}>
+      <Modal visible={open} animationType="slide" onRequestClose={close} statusBarTranslucent>
+        {/* Une Modal s'ouvre dans une fenêtre native à part : sans son propre SafeAreaProvider,
+            les marges de sécurité valent 0 et le titre passe sous la barre d'état (heure, batterie). */}
+        <SafeAreaProvider>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.lime }} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
             {mode === 'map' ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Retour à la liste" onPress={() => setMode('list')} hitSlop={12}>
@@ -95,7 +98,8 @@ export function PlaceField({
           ) : (
             <MapPicker initial={value} onChoose={choose} />
           )}
-        </SafeAreaView>
+          </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </>
   );
