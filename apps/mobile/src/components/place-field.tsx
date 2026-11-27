@@ -1,5 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { searchPlaces, type PlaceResultDto, type PointInput } from '@soussdrive/shared';
+import {
+  isInSoussMassaBounds,
+  OUT_OF_REGION_MESSAGE,
+  searchPlaces,
+  SOUSS_MASSA_BOUNDS,
+  type PlaceResultDto,
+  type PointInput,
+} from '@soussdrive/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -142,15 +149,19 @@ function PlaceList({
     return [...local, ...found];
   }, [query, debounced, exclude, remote.data]);
 
+  const [outside, setOutside] = useState(false);
   const useMyPosition = async () => {
     setLocating(true);
+    setOutside(false);
     const c = await loc.locate();
     if (c) {
       try {
         const place = await reverse(c.lat, c.lng);
-        onChoose({ label: place.label, lat: c.lat, lng: c.lng });
+        if (place.inRegion) onChoose({ label: place.label, lat: c.lat, lng: c.lng });
+        else setOutside(true);
       } catch {
-        onChoose({ label: 'Ma position', lat: c.lat, lng: c.lng });
+        if (isInSoussMassaBounds(c)) onChoose({ label: 'Ma position', lat: c.lat, lng: c.lng });
+        else setOutside(true);
       }
     }
     setLocating(false);
@@ -173,6 +184,7 @@ function PlaceList({
           <Button label="Sur la carte" icon="map" kind="ghost" style={{ flex: 1 }} onPress={onMap} />
         </View>
         {loc.error ? <ErrorText>{loc.error}</ErrorText> : null}
+        {outside ? <ErrorText>Votre position est hors de la région Souss-Massa. {OUT_OF_REGION_MESSAGE}</ErrorText> : null}
       </View>
       <FlatList
         data={rows}
@@ -219,18 +231,23 @@ function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose
   const [pin, setPin] = useState<PointInput | null>(initial);
   const [area, setArea] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
+  /** Le point touché est hors de la région : on l'affiche, mais on ne peut pas le choisir. */
+  const [outside, setOutside] = useState(false);
   const loc = useCurrentLocation();
 
   const pick = async (lat: number, lng: number) => {
     setPin({ label: 'Recherche de l’adresse…', lat, lng });
     setArea(null);
+    setOutside(false);
     setResolving(true);
     try {
       const place = await reverse(lat, lng);
       setPin({ label: place.label, lat, lng });
       setArea(place.detail);
+      setOutside(!place.inRegion);
     } catch {
       setPin({ label: `Point ${lat.toFixed(5)}, ${lng.toFixed(5)}`, lat, lng });
+      setOutside(!isInSoussMassaBounds({ lat, lng }));
     } finally {
       setResolving(false);
     }
@@ -239,7 +256,8 @@ function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose
   const goToMe = async () => {
     const c = await loc.locate();
     if (c) {
-      setCenter(c);
+      // La carte ne sort pas de la région : hors du Souss, on n'y recentre pas.
+      if (isInSoussMassaBounds(c)) setCenter(c);
       await pick(c.lat, c.lng);
     }
   };
@@ -253,6 +271,7 @@ function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose
         zoom={14}
         markers={pin ? [{ id: 'pick', lat: pin.lat, lng: pin.lng, kind: 'pick' }] : []}
         onPick={pick}
+        maxBounds={SOUSS_MASSA_BOUNDS}
       />
       <View style={styles.pickPanel}>
         <T variant="caption" color={colors.stone}>
@@ -278,14 +297,15 @@ function MapPicker({ initial, onChoose }: { initial: PointInput | null; onChoose
             </View>
           </View>
         ) : null}
+        {outside && !resolving ? <ErrorText>{OUT_OF_REGION_MESSAGE}</ErrorText> : null}
         {loc.error ? <ErrorText>{loc.error}</ErrorText> : null}
         <View style={styles.shortcuts}>
           <Button label="Ma position" icon="locate" kind="ghost" style={{ flex: 1, paddingHorizontal: space.sm }} onPress={goToMe} loading={loc.loading} />
           <Button
             label="Choisir ce point"
             style={{ flex: 1.3 }}
-            disabled={!pin || resolving}
-            onPress={() => pin && onChoose(pin)}
+            disabled={!pin || resolving || outside}
+            onPress={() => pin && !outside && onChoose(pin)}
           />
         </View>
       </View>

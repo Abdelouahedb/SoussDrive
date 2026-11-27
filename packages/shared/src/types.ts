@@ -120,6 +120,8 @@ export interface PlaceResultDto {
   detail: string | null;
   lat: number;
   lng: number;
+  /** Le lieu est-il dans la région Souss-Massa ? SoussDrive ne fonctionne que dans cette région. */
+  inRegion: boolean;
 }
 
 export interface MessageDto {

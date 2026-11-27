@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { haversineKm, SOUSS_MASSA_BOUNDS, SOUSS_PLACES, type PlaceResultDto } from '@soussdrive/shared';
+import { haversineKm, isInSoussMassaBounds, SOUSS_MASSA_BOUNDS, SOUSS_PLACES, type PlaceResultDto } from '@soussdrive/shared';
 import { formatPlace, isSoussMassa, type NominatimPlace } from './geo-format.js';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
@@ -64,6 +64,8 @@ export class GeoService {
       detail: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
       lat,
       lng,
+      // Sans réponse d'OpenStreetMap, on se contente du rectangle de la région.
+      inRegion: isInSoussMassaBounds({ lat, lng }),
     };
   }
 
@@ -74,7 +76,7 @@ export class GeoService {
     if (!body || body.error) return this.nearestKnown(lat, lng);
     // Point touché sur la carte : on garde l'adresse détaillée, c'est elle que verra le conducteur.
     const f = formatPlace(body);
-    return { label: f.full, detail: f.area, lat, lng };
+    return { label: f.full, detail: f.area, lat, lng, inRegion: isSoussMassa(body) };
   }
 
   /**
@@ -94,7 +96,7 @@ export class GeoService {
       const f = formatPlace(p);
       if (seen.has(f.full)) continue;
       seen.add(f.full);
-      results.push({ label: f.full, detail: f.area, lat: Number(p.lat), lng: Number(p.lon) });
+      results.push({ label: f.full, detail: f.area, lat: Number(p.lat), lng: Number(p.lon), inRegion: true });
       if (results.length === 8) break;
     }
     return results;

@@ -5,12 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { SocketEvent, type RideRequestDto } from '@soussdrive/shared';
+import { isInSoussMassaBounds, OUT_OF_REGION_MESSAGE, SocketEvent, type RideRequestDto } from '@soussdrive/shared';
 import type { z } from 'zod';
 import type { createRequestSchema } from '@soussdrive/shared';
 import type { AuthUser } from '../common/auth.decorators.js';
 import { requestInclude, toRequest } from '../common/mappers.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { GeoService } from '../pricing/geo.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import { RoutingService } from '../pricing/routing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -28,6 +29,7 @@ export class RequestsService {
     private readonly pricing: PricingService,
     private readonly realtime: RealtimeService,
     private readonly routing: RoutingService,
+    private readonly geo: GeoService,
   ) {}
 
   /** US3 + US4 : publier une demande. Le prix minimum est recalculé ici, jamais pris de l'app. */
@@ -40,6 +42,17 @@ export class RequestsService {
       if (existing.clientId !== clientId) throw new ConflictException('Identifiant de demande déjà utilisé.');
       return toRequest(existing, clientId);
     }
+
+    // SoussDrive ne fonctionne que dans la région Souss-Massa : d'abord le rectangle de la région
+    // (rapide), puis la région réelle d'OpenStreetMap (le rectangle déborde sur Ouarzazate, Guelmim…).
+    if (!isInSoussMassaBounds(input.origin) || !isInSoussMassaBounds(input.destination)) {
+      throw new BadRequestException(OUT_OF_REGION_MESSAGE);
+    }
+    const [from, to] = await Promise.all([
+      this.geo.reverse(input.origin.lat, input.origin.lng),
+      this.geo.reverse(input.destination.lat, input.destination.lng),
+    ]);
+    if (!from.inRegion || !to.inRegion) throw new BadRequestException(OUT_OF_REGION_MESSAGE);
 
     const quote = await this.pricing.quote(input);
     if (input.priceMad < quote.minPriceMad) {

@@ -4,6 +4,9 @@
  */
 export const SOUSS_MASSA_BOUNDS = { south: 28.31, north: 31.17, west: -10.01, east: -6.35 } as const;
 
+/** Message affiché quand un lieu est hors de la région. */
+export const OUT_OF_REGION_MESSAGE = 'SoussDrive fonctionne uniquement dans la région Souss-Massa : choisissez un lieu dans la région.';
+
 export function isInSoussMassaBounds(p: { lat: number; lng: number }): boolean {
   const b = SOUSS_MASSA_BOUNDS;
   return p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east;

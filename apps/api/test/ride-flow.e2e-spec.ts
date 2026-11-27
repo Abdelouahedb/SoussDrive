@@ -68,6 +68,25 @@ describe('Parcours d’une course (e2e)', () => {
       .send({ ...base, clientRequestId: randomUUID(), priceMad: quote.body.minPriceMad - 1 })
       .expect(400);
 
+    // Hors de la région Souss-Massa (Marrakech), la demande est refusée.
+    const outside = await http()
+      .post('/requests')
+      .set(auth(client))
+      .send({
+        ...base,
+        origin: { label: 'Marrakech', lat: 31.6295, lng: -7.9811 },
+        clientRequestId: randomUUID(),
+        priceMad: 500,
+      })
+      .expect(400);
+    expect(outside.body.message).toMatch(/Souss-Massa/);
+    // Ouarzazate est dans le rectangle de la région mais pas dans Souss-Massa : refusé aussi.
+    await http()
+      .post('/requests')
+      .set(auth(client))
+      .send({ ...base, destination: { label: 'Ouarzazate', lat: 30.92, lng: -6.9 }, clientRequestId: randomUUID(), priceMad: 500 })
+      .expect(400);
+
     // Deux clics sur « Publier » ne créent qu'une demande.
     const clientRequestId = randomUUID();
     const body = { ...base, clientRequestId, priceMad: quote.body.minPriceMad + 5 };

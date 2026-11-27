@@ -18,6 +18,7 @@ export function MapView({
   route,
   fit,
   onPick,
+  maxBounds,
 }: {
   height?: number | '100%';
   style?: StyleProp<ViewStyle>;
@@ -27,6 +28,7 @@ export function MapView({
   route?: [number, number][];
   fit?: boolean;
   onPick?: (lat: number, lng: number) => Promise<void>;
+  maxBounds?: { south: number; north: number; west: number; east: number };
 }) {
   return (
     <View
@@ -44,6 +46,7 @@ export function MapView({
         fit={fit}
         pickable={!!onPick}
         onPick={onPick}
+        maxBounds={maxBounds}
         dom={{ style: { flex: 1 }, scrollEnabled: false }}
       />
     </View>

@@ -10,6 +10,6 @@ import { SettingsService } from './settings.service.js';
 @Module({
   controllers: [PricingController, GeoController],
   providers: [PricingService, RoutingService, SettingsService, GeoService],
-  exports: [PricingService, SettingsService, RoutingService],
+  exports: [PricingService, SettingsService, RoutingService, GeoService],
 })
 export class PricingModule {}

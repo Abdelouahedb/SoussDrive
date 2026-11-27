@@ -25,6 +25,8 @@ interface Props {
   /** La carte réagit aux appuis (choix d'un lieu). */
   pickable?: boolean;
   onPick?: (lat: number, lng: number) => Promise<void>;
+  /** Zone hors de laquelle on ne peut pas faire glisser la carte (ex. région Souss-Massa). */
+  maxBounds?: { south: number; north: number; west: number; east: number };
   dom?: import('expo/dom').DOMProps;
 }
 
@@ -53,7 +55,7 @@ function icon(kind: MarkerKind) {
  * Carte OpenStreetMap (Leaflet). Composant DOM : sur téléphone il tourne dans une WebView intégrée,
  * sur le web directement dans la page. Aucune clé API nécessaire.
  */
-export default function LeafletMap({ center, zoom = 13, markers = [], route = [], fit, pickable, onPick }: Props) {
+export default function LeafletMap({ center, zoom = 13, markers = [], route = [], fit, pickable, onPick, maxBounds }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -67,6 +69,13 @@ export default function LeafletMap({ center, zoom = 13, markers = [], route = []
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { zoomControl: false, attributionControl: true }).setView([center.lat, center.lng], zoom);
+    if (maxBounds) {
+      // La carte « rebondit » si on tente de la sortir de la zone, et on ne peut pas dézoomer au-delà.
+      const area = L.latLngBounds([maxBounds.south, maxBounds.west], [maxBounds.north, maxBounds.east]).pad(0.05);
+      m.setMaxBounds(area);
+      m.options.maxBoundsViscosity = 1;
+      m.setMinZoom(7);
+    }
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
