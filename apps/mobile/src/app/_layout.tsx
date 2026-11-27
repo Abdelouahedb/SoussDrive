@@ -79,6 +79,7 @@ function Navigation() {
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="request/[id]" options={{ title: 'Détails de la course' }} />
         <Stack.Screen name="chat/[id]" options={{ title: 'Messages' }} />
+        <Stack.Screen name="person/[id]" options={{ title: 'Profil' }} />
         <Stack.Screen name="review/[id]" options={{ title: 'Noter la course', presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>

@@ -6,6 +6,7 @@ import type {
   MessageDto,
   OfferDto,
   PricingSettings,
+  PublicUserDto,
   QuoteDto,
   QuoteInput,
   ReviewDto,
@@ -54,6 +55,7 @@ export const useRequest = (id: string) =>
   useQuery({
     queryKey: ['request', id],
     queryFn: () => api<RideRequestDto>(`/requests/${id}`),
+    enabled: !!id,
     refetchInterval: POLL,
   });
 
@@ -70,6 +72,14 @@ export const useMessages = (id: string) =>
     queryKey: ['messages', id],
     queryFn: () => api<MessageDto[]>(`/requests/${id}/messages`),
     refetchInterval: 15_000,
+  });
+
+/** Profil public d'une personne (nom, note, véhicule, badges). */
+export const usePublicProfile = (userId?: string) =>
+  useQuery({
+    queryKey: ['user', userId],
+    queryFn: () => api<PublicUserDto>(`/users/${userId}`),
+    enabled: !!userId,
   });
 
 export const useReviews = (userId?: string) =>
