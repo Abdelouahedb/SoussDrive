@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { BackButton } from '@/components/back-button';
 import { ApiError } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { MessageBanner } from '@/components/message-banner';
@@ -63,14 +64,16 @@ function Navigation() {
 
   return (
     <Stack
-      screenOptions={{
+      screenOptions={({ navigation }) => ({
+        // Toujours une flèche retour : sans écran précédent (page rechargée, notification), elle ramène à l'accueil.
+        ...(navigation.canGoBack() ? null : { headerLeft: () => <BackButton /> }),
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.lime },
         headerTintColor: colors.ink,
         headerTitleStyle: { fontFamily: fonts.display, fontSize: 18 },
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: colors.lime },
-      }}
+      })}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Protected guard={!user}>
@@ -89,7 +92,7 @@ function Navigation() {
         <Stack.Screen name="request/[id]" options={{ title: 'Détails de la course' }} />
         <Stack.Screen name="chat/[id]" options={{ title: 'Messages' }} />
         <Stack.Screen name="person/[id]" options={{ title: 'Profil' }} />
-        <Stack.Screen name="review/[id]" options={{ title: 'Noter la course', presentation: 'modal' }} />
+        <Stack.Screen name="review/[id]" options={{ title: 'Noter la course', presentation: 'modal', headerLeft: () => <BackButton icon="close" /> }} />
       </Stack.Protected>
     </Stack>
   );
