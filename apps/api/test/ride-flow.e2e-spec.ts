@@ -149,6 +149,8 @@ describe('Parcours d’une course (e2e)', () => {
     const msgs = await http().get(`/requests/${id}/messages`).set(auth(winner)).expect(200);
     expect(msgs.body).toHaveLength(1);
     expect(msgs.body[0].kind).toBe('TEXT');
+    // Le nom de l'expéditeur sert aux notifications.
+    expect(msgs.body[0].senderName).toBe('Test CLIENT 1');
 
     // Position partagée : l'adresse est retrouvée par le serveur.
     const loc = await http()
@@ -174,6 +176,14 @@ describe('Parcours d’une course (e2e)', () => {
     const served = await http().get(photo.body.media.url).expect(200);
     expect(served.headers['content-type']).toMatch(/image\/png/);
     await http().get('/media/ceci-n-est-pas-un-lien-valide-du-tout').expect(404);
+    // Jeton de notification : enregistré pour l'appareil, refusé s'il est mal formé, retiré à la déconnexion.
+    const pushToken = `ExponentPushToken[test-${run}]`;
+    await http().post('/users/me/push-tokens').set(auth(winner)).send({ token: pushToken, platform: 'ios' }).expect(204);
+    expect(await prisma.pushToken.findUnique({ where: { token: pushToken } })).toMatchObject({ userId: winner.user.id });
+    await http().post('/users/me/push-tokens').set(auth(winner)).send({ token: 'pas-un-jeton' }).expect(400);
+    await http().delete('/users/me/push-tokens').set(auth(winner)).send({ token: pushToken }).expect(204);
+    expect(await prisma.pushToken.findUnique({ where: { token: pushToken } })).toBeNull();
+
     // Un fichier qui n'est ni une photo ni une vidéo est refusé.
     await http()
       .post(`/requests/${id}/messages/media`)

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -12,16 +13,34 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
-import { updateProfileSchema, verifyEmailSchema } from '@soussdrive/shared';
+import { pushTokenSchema, updateProfileSchema, verifyEmailSchema } from '@soussdrive/shared';
 import type { z } from 'zod';
 import { CurrentUser, Roles, type AuthUser } from '../common/auth.decorators.js';
 import { uuidParam } from '../common/params.js';
+import { PushService } from '../push/push.service.js';
 import { licenseUploadOptions } from './uploads.js';
 import { UsersService } from './users.service.js';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly push: PushService,
+  ) {}
+
+  /** L'app enregistre le jeton de notification de l'appareil après la connexion. */
+  @Post('me/push-tokens')
+  @HttpCode(204)
+  registerPushToken(@CurrentUser() user: AuthUser, @Body({ schema: pushTokenSchema }) body: z.output<typeof pushTokenSchema>) {
+    return this.push.register(user.id, body.token, body.platform);
+  }
+
+  /** À la déconnexion, l'appareil ne doit plus recevoir les notifications de ce compte. */
+  @Delete('me/push-tokens')
+  @HttpCode(204)
+  unregisterPushToken(@CurrentUser() user: AuthUser, @Body({ schema: pushTokenSchema }) body: z.output<typeof pushTokenSchema>) {
+    return this.push.unregister(user.id, body.token);
+  }
 
   @Get('me')
   me(@CurrentUser() user: AuthUser) {

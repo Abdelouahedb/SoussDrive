@@ -5,17 +5,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CHAT_IMAGE_MAX_MB, CONTACT_STATUSES, SocketEvent, type MessageDto } from '@soussdrive/shared';
+import { CHAT_IMAGE_MAX_MB, CONTACT_STATUSES, messagePreview, SocketEvent, type MessageDto } from '@soussdrive/shared';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Message } from '../generated/prisma/client.js';
 import { GeoService } from '../pricing/geo.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushService } from '../push/push.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { CHAT_IMAGE_TYPES, CHAT_UPLOAD_DIR } from './chat-uploads.js';
 import { MediaLinks } from './media-links.js';
 
 type NewMessage = Pick<Message, 'kind' | 'body' | 'mediaPath' | 'mediaMime' | 'lat' | 'lng'>;
+type MessageRow = Message & { sender: { fullName: string } };
+const withSender = { sender: { select: { fullName: true } } } as const;
 
 /**
  * Messagerie entre le client et le conducteur choisi, pour organiser la course :
@@ -28,6 +31,7 @@ export class MessagesService {
     private readonly realtime: RealtimeService,
     private readonly links: MediaLinks,
     private readonly geo: GeoService,
+    private readonly push: PushService,
   ) {}
 
   private async participants(requestId: string, userId: string) {
@@ -51,11 +55,12 @@ export class MessagesService {
   }
 
   /** Construit la réponse : les photos et vidéos reçoivent un lien signé temporaire. */
-  private async toDto(m: Message): Promise<MessageDto> {
+  private async toDto(m: MessageRow): Promise<MessageDto> {
     return {
       id: m.id,
       requestId: m.requestId,
       senderId: m.senderId,
+      senderName: m.sender.fullName,
       kind: m.kind,
       body: m.body,
       media:
@@ -69,6 +74,7 @@ export class MessagesService {
     await this.participants(requestId, userId);
     const rows = await this.prisma.message.findMany({
       where: { requestId },
+      include: withSender,
       orderBy: { createdAt: 'asc' },
       take: 500,
     });
@@ -76,9 +82,18 @@ export class MessagesService {
   }
 
   private async create(requestId: string, senderId: string, ride: { clientId: string; driverId: string | null }, data: NewMessage) {
-    const msg = await this.toDto(await this.prisma.message.create({ data: { requestId, senderId, ...data } }));
+    const msg = await this.toDto(
+      await this.prisma.message.create({ data: { requestId, senderId, ...data }, include: withSender }),
+    );
     const recipient = senderId === ride.clientId ? ride.driverId : ride.clientId;
+    // Application ouverte : le bandeau arrive par le temps réel. Fermée ou en arrière-plan : notification push.
     this.realtime.toUsers([recipient, senderId], SocketEvent.MESSAGE_NEW, msg);
+    this.push.notifyUser(recipient, {
+      title: msg.senderName,
+      body: messagePreview(msg.kind, msg.body),
+      channelId: 'messages',
+      data: { type: 'message', requestId },
+    });
     return msg;
   }
 

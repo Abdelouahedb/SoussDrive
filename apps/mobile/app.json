@@ -54,6 +54,13 @@
         {
           "locationWhenInUsePermission": "SoussDrive utilise votre position pour choisir un lieu, la partager dans la messagerie et, pour les conducteurs, montrer au client où vous êtes pendant la course."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#14213D",
+          "defaultChannel": "messages"
+        }
       ]
     ],
     "experiments": {

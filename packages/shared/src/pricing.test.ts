@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeMinPrice, DEFAULT_PRICING, estimateRoadKm, haversineKm, splitFare } from './pricing.js';
-import { createRequestSchema, phoneSchema } from './schemas.js';
+import { createRequestSchema, messagePreview, phoneSchema, pushTokenSchema } from './schemas.js';
 import { SOUSS_PLACES } from './places.js';
 
 describe('computeMinPrice', () => {
@@ -77,5 +77,23 @@ describe('schémas', () => {
       createRequestSchema.safeParse({ ...base, departureAt: new Date(Date.now() - 86_400_000).toISOString() })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('notifications', () => {
+  it('résume un message selon son type', () => {
+    expect(messagePreview('TEXT', 'Je suis devant la fac')).toBe('Je suis devant la fac');
+    expect(messagePreview('IMAGE', '')).toBe('Photo');
+    expect(messagePreview('VIDEO', '')).toBe('Vidéo');
+    expect(messagePreview('LOCATION', 'Rue Habbous, Agadir')).toBe('Position partagée');
+    const long = messagePreview('TEXT', 'a'.repeat(300));
+    expect(long.length).toBe(118);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('accepte seulement un vrai jeton Expo', () => {
+    expect(pushTokenSchema.safeParse({ token: 'ExponentPushToken[abc123]' }).success).toBe(true);
+    expect(pushTokenSchema.safeParse({ token: 'ExpoPushToken[abc123]', platform: 'ios' }).success).toBe(true);
+    expect(pushTokenSchema.safeParse({ token: 'n-importe-quoi' }).success).toBe(false);
   });
 });

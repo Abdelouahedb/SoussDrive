@@ -1,10 +1,21 @@
 import { SocketEvent, type MessageDto } from '@soussdrive/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { io } from 'socket.io-client';
 import { session } from '@/lib/api';
 import { API_URL } from '@/lib/config';
 import { useAuth } from './auth';
+
+interface IncomingState {
+  /** Dernier message reçu d'une autre personne, affiché dans le bandeau de notification. */
+  incoming: MessageDto | null;
+  dismiss(): void;
+}
+
+const IncomingContext = createContext<IncomingState>({ incoming: null, dismiss: () => undefined });
+
+/** Dernier message reçu pendant que l'application est ouverte (voir MessageBanner). */
+export const useIncomingMessage = () => useContext(IncomingContext);
 
 /**
  * Écoute le serveur en temps réel et rafraîchit les données concernées :
@@ -13,9 +24,12 @@ import { useAuth } from './auth';
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const [incoming, setIncoming] = useState<MessageDto | null>(null);
+  const dismiss = useCallback(() => setIncoming(null), []);
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const socket = io(API_URL, {
       transports: ['websocket'],
       auth: (cb) => cb({ token: session.accessToken }),
@@ -38,6 +52,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       qc.setQueryData<MessageDto[]>(['messages', m.requestId], (prev) =>
         prev && !prev.some((x) => x.id === m.id) ? [...prev, m] : prev,
       );
+      // Nos propres messages reviennent aussi par le temps réel : seuls ceux des autres notifient.
+      if (m.senderId !== userId) setIncoming(m);
     });
     // Le serveur coupe la connexion si le jeton a expiré : on réessaie avec le jeton rafraîchi.
     socket.on('disconnect', (reason) => {
@@ -47,7 +63,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     return () => {
       socket.disconnect();
     };
-  }, [user, qc]);
+  }, [userId, qc]);
 
-  return <>{children}</>;
+  // Déconnexion : plus de bandeau en attente.
+  const visible = userId ? incoming : null;
+  const value = useMemo(() => ({ incoming: visible, dismiss }), [visible, dismiss]);
+  return <IncomingContext.Provider value={value}>{children}</IncomingContext.Provider>;
 }

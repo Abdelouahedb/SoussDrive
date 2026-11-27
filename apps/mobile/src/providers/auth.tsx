@@ -2,6 +2,7 @@ import type { AuthResponse, LoginInput, MeDto, RegisterInput } from '@soussdrive
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, refreshSession, session } from '@/lib/api';
+import { unregisterPushToken } from '@/lib/push-token';
 
 interface AuthState {
   user: MeDto | null;
@@ -27,6 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      // D'abord retirer le jeton push, pendant que la session est encore valide.
+      if (session.accessToken) await unregisterPushToken();
       if (session.accessToken) await api('/auth/logout', { method: 'POST' });
     } catch {
       // Déconnexion locale même si le serveur est injoignable.

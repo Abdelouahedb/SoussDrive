@@ -77,6 +77,15 @@ Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-le
 
 Les e-mails (codes de vérification) n'arrivent pas dans une vraie boîte : Mailpit les capture et les affiche sur http://localhost:8025. En production, renseignez un vrai serveur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) dans `apps/api/.env`.
 
+### Notifications de messages
+
+- **Bandeau dans l'app** : quand un message arrive et qu'on n'est pas dans la conversation, un bandeau descend en haut de l'écran (nom, aperçu) ; le toucher ouvre la conversation. Fonctionne partout, y compris dans Expo Go et sur le web.
+- **Notifications push** (app fermée ou en arrière-plan) : tout est prêt côté serveur (`apps/api/src/push`) et côté app (`providers/notifications.tsx`), mais Expo ne délivre de jeton qu'à un projet lié à son compte. Pour les activer :
+  1. dans `apps/mobile`, `npx eas-cli@latest init` (crée le projet et ajoute `extra.eas.projectId` dans `app.json`) ;
+  2. sur **iPhone**, elles marchent ensuite dans Expo Go ; sur **Android**, il faut un *development build* (`npx eas-cli@latest build --profile development`), Expo Go ne les reçoit plus depuis le SDK 53.
+
+  Sans `projectId`, l'app ne demande rien et garde seulement le bandeau. À la déconnexion, le jeton de l'appareil est retiré du compte.
+
 ### Comptes de démonstration
 
 Mot de passe commun : `soussdrive123` (défini dans `apps/api/prisma/seed.ts`, pour le développement uniquement).
@@ -132,7 +141,6 @@ Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut u
 
 ## Pas encore fait
 
-- Notifications push : nécessitent un *development build* (`eas build`), Expo Go ne les reçoit plus sur Android.
 - Partage de position en arrière-plan : la position du conducteur n'est envoyée que lorsque l'app est ouverte (l'arrière-plan demande un *development build* et une autorisation supplémentaire).
 - Les serveurs publics OpenStreetMap (tuiles, Nominatim) et OSRM sont faits pour un usage léger. Pour une vraie mise en production, passez par un fournisseur (MapTiler, Stadia…) ou hébergez-les.
 - Paiement en ligne : les courses se paient en espèces, la commission est suivie par l'admin.

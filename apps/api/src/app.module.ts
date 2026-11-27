@@ -10,6 +10,7 @@ import { HealthController } from './health.controller.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PushModule } from './push/push.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
@@ -22,6 +23,7 @@ import { UsersModule } from './users/users.module.js';
     PrismaModule,
     RealtimeModule,
     EmailModule,
+    PushModule,
     PricingModule,
     AuthModule,
     UsersModule,

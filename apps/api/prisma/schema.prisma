@@ -83,6 +83,20 @@ model User {
   reviewsWritten  Review[]       @relation("ReviewAuthor")
   reviewsReceived Review[]       @relation("ReviewTarget")
   commissions     Commission[]
+  pushTokens      PushToken[]
+}
+
+/// Jeton de notification Expo d'un appareil (un utilisateur peut en avoir plusieurs).
+model PushToken {
+  token     String   @id
+  userId    String   @db.Uuid
+  platform  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model DriverProfile {

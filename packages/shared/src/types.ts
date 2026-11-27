@@ -130,6 +130,8 @@ export interface MessageDto {
   id: string;
   requestId: string;
   senderId: string;
+  /** Prénom et nom de l'expéditeur, pour les notifications. */
+  senderName: string;
   kind: MessageKind;
   /** Texte du message ; pour une position, l'adresse lisible. */
   body: string;

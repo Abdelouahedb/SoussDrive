@@ -4,8 +4,11 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/providers/auth';
+import { MessageBanner } from '@/components/message-banner';
+import { NotificationsBridge } from '@/providers/notifications';
 import { RealtimeProvider } from '@/providers/realtime';
 import { colors, fonts } from '@/theme/tokens';
 
@@ -35,7 +38,13 @@ export default function RootLayout() {
       <AuthProvider>
         <RealtimeProvider>
           <StatusBar style="dark" />
-          {fontsLoaded ? <Navigation /> : null}
+          {fontsLoaded ? (
+            <>
+              <Navigation />
+              <MessageBanner />
+              {Platform.OS !== 'web' ? <NotificationsBridge /> : null}
+            </>
+          ) : null}
         </RealtimeProvider>
       </AuthProvider>
     </QueryClientProvider>

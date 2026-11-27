@@ -163,6 +163,20 @@ export const sendMessageSchema = z.union([
   }),
 ]);
 
+/** Jeton de notification Expo : « ExponentPushToken[...] ». */
+export const pushTokenSchema = z.object({
+  token: z.string().regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, 'Jeton de notification invalide.'),
+  platform: z.enum(['ios', 'android']).optional(),
+});
+
+/** Texte court d'un message pour une notification. */
+export function messagePreview(kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'LOCATION', body: string): string {
+  if (kind === 'IMAGE') return 'Photo';
+  if (kind === 'VIDEO') return 'Vidéo';
+  if (kind === 'LOCATION') return 'Position partagée';
+  return body.length > 120 ? `${body.slice(0, 117)}…` : body;
+}
+
 /** Taille maximale d'une photo ou d'une vidéo envoyée dans la messagerie. */
 export const CHAT_IMAGE_MAX_MB = 10;
 export const CHAT_VIDEO_MAX_MB = 50;
