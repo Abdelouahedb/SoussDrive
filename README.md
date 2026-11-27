@@ -1,6 +1,6 @@
 # SoussDrive
 
-Application mobile de covoiturage pour la région Souss-Massa (projet ENSIASD Taroudant).
+Application mobile de covoiturage pour la région Souss-Massa (projet ENSIASD Taroudant). Elle ne fonctionne que dans cette région : recherche de lieux, carte et publication des demandes y sont limitées.
 
 Le passager publie son trajet et **fixe son prix**. Ce prix ne peut pas descendre sous un **minimum calculé à partir du prix du carburant**, pour que le conducteur gagne toujours quelque chose. Les conducteurs consultent les demandes, puis acceptent le prix, proposent plus ou refusent. Le client choisit une offre. Ensuite, les deux peuvent s'appeler ou s'écrire. Le conducteur démarre puis termine la course, le client confirme l'arrivée, chacun note l'autre et SoussDrive prélève une commission.
 
@@ -21,6 +21,7 @@ Client « Confirmer l'arrivée »                  CONFIRMED → commission + no
 | Couche | Choix |
 |---|---|
 | Application mobile | React Native + **Expo SDK 58**, Expo Router, TypeScript |
+| Navigation | Sur iOS, la barre d'onglets native du système (`expo-router/native-tabs`), en Liquid Glass à partir d'iOS 26 ; sur Android et le web, une barre maison |
 | Données côté app | TanStack Query + Socket.IO (mises à jour en temps réel) |
 | API | **NestJS 12** (ESM), validation Zod, JWT (accès + rafraîchissement), argon2 |
 | Base de données | **PostgreSQL 17** + Prisma 7 |
@@ -30,6 +31,8 @@ Client « Confirmer l'arrivée »                  CONFIRMED → commission + no
 | Police | Uber Move Medium et Bold (`apps/mobile/assets/fonts`) |
 
 > Uber Move est une police de MCKL « licensed exclusively to Uber ». Elle est utilisée ici pour le projet scolaire, dans un dépôt privé. Avant toute publication (store, dépôt public), remplacez-la par une police libre en modifiant `apps/mobile/src/theme/tokens.ts` et `apps/mobile/src/app/_layout.tsx`.
+
+> **Correctif Expo :** `patches/expo@58.0.26.patch` corrige l'erreur « Unable to find the 'DomWebView' view » qu'Expo SDK 58 affiche sur iOS à l'ouverture d'une carte (bugs [expo/expo#52503](https://github.com/expo/expo/issues/52503) et [#54028](https://github.com/expo/expo/issues/54028)). pnpm l'applique tout seul à chaque `pnpm install`. Il ne vaut que pour expo 58.0.26 : à supprimer (ainsi que `patchedDependencies` dans `pnpm-workspace.yaml`) quand Expo publiera la correction.
 
 ## Structure
 
@@ -60,6 +63,16 @@ Le téléphone et l'ordinateur doivent être sur le même Wi-Fi : l'app trouve l
 
 Pour tester dans un navigateur : `pnpm --filter mobile exec expo start --web`.
 
+### Après un `git pull`
+
+```powershell
+pnpm install                                 # nouvelles dépendances, package partagé reconstruit, patch Expo
+pnpm --filter api exec prisma migrate deploy # nouvelles migrations de la base
+pnpm --filter mobile exec expo start -c      # relancer Expo en vidant son cache
+```
+
+Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-les dans votre `apps/api/.env`.
+
 ### E-mails en développement
 
 Les e-mails (codes de vérification) n'arrivent pas dans une vraie boîte : Mailpit les capture et les affiche sur http://localhost:8025. En production, renseignez un vrai serveur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) dans `apps/api/.env`.
@@ -84,6 +97,8 @@ coût carburant = distance (km) × consommation (L/100 km) / 100 × prix du litr
 prix minimum   = max(prix plancher, arrondi supérieur(coût carburant × coefficient conducteur))
 ```
 
+Le passager choisit son prix avec un curseur, au dirham près, entre le minimum et le double du minimum (les boutons − / + permettent d'aller au-delà). La barre a trois zones : rouge clair (proche du minimum), orange (prix correct), vert (prix attractif).
+
 Voiture : gasoil, 6,5 L/100 km. Moto : essence, 3 L/100 km. Coefficient : 1,3. Commission : 10 %. L'administrateur modifie toutes ces valeurs dans l'onglet **Tarifs**, car le prix du carburant change souvent au Maroc. Le serveur recalcule toujours le minimum : l'app se contente de l'afficher.
 
 ## Tests
@@ -95,7 +110,9 @@ pnpm --filter api test:e2e                   # parcours complet (base Docker dé
 pnpm --filter mobile typecheck
 ```
 
-Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultanées de la même demande : une seule réussit (risque R3 du cahier des charges).
+Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultanées de la même demande : une seule réussit (risque R3 du cahier des charges). Il vérifie aussi qu'une demande depuis Marrakech ou vers Ouarzazate est refusée.
+
+Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut une connexion Internet, et ils peuvent prendre quelques secondes.
 
 ## Correspondance avec le cahier des charges
 
@@ -107,7 +124,8 @@ Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultan�
 | BF6 Le conducteur augmente le prix | `offers.service.ts`, écran `request/[id].tsx` |
 | F7 Gestion des utilisateurs | `apps/api/src/admin`, écrans `admin/` |
 | F8 Vérification du permis | envoi de photo, validation manuelle par l'admin |
-| Cartes | choix du lieu sur la carte ou par adresse, itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
+| Cartes | choix du lieu sur la carte ou par adresse (adresse détaillée), itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
+| Région Souss-Massa | recherche limitée à la région, carte bloquée sur la région, point hors région refusé ; le serveur refuse aussi toute demande hors région (`requests.service.ts`, `geo.service.ts`) |
 | Vérification de l'e-mail | code à 6 chiffres (15 min, 5 essais), badge « E-mail vérifié », facultatif : `apps/api/src/email` |
 | BNF2 Sécurité | argon2, JWT, rôles, photos de permis non publiques, limite de tentatives de connexion |
 | BNF4 Fiabilité | mises à jour conditionnelles en transaction, clé d'idempotence à la publication |
