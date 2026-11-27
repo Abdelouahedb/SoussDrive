@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDeparture } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
+import { DeparturePicker } from './departure-picker';
 import { T, type IconName } from './ui';
 
 /** Petits boutons − / + autour d'une valeur. */
@@ -14,9 +16,14 @@ export function Stepper({
   step = 1,
   format = (v: number) => String(v),
   hideValue,
+  onPressValue,
+  valueHint,
 }: {
   /** La valeur est déjà affichée ailleurs (ex. le grand prix à côté). */
   hideValue?: boolean;
+  /** Toucher la valeur ouvre un choix précis (ex. l'heure). */
+  onPressValue?: () => void;
+  valueHint?: string;
   label: string;
   value: number;
   onChange: (v: number) => void;
@@ -28,7 +35,19 @@ export function Stepper({
   return (
     <View style={styles.stepper} accessibilityLabel={`${label} : ${format(value)}`}>
       <StepButton icon="remove" label={`Diminuer ${label}`} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
-      {hideValue ? null : (
+      {hideValue ? null : onPressValue ? (
+        <Pressable
+          onPress={onPressValue}
+          accessibilityRole="button"
+          accessibilityLabel={`${format(value)}, ${valueHint ?? 'modifier'}`}
+          hitSlop={6}
+          style={({ pressed }) => [styles.valueButton, pressed && { backgroundColor: colors.line }]}
+        >
+          <T variant="h3" style={{ textAlign: 'center' }}>
+            {format(value)}
+          </T>
+        </Pressable>
+      ) : (
         <T variant="h3" style={{ minWidth: 64, textAlign: 'center' }}>
           {format(value)}
         </T>
@@ -57,8 +76,8 @@ function StepButton({ icon, label, disabled, onPress }: { icon: IconName; label:
 const DAYS = [
   { offset: 0, label: 'Aujourd’hui' },
   { offset: 1, label: 'Demain' },
-  { offset: 2, label: 'Après-demain' },
 ];
+const shortDay = new Intl.DateTimeFormat('fr-MA', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Prochain quart d'heure, au moins 30 minutes dans le futur. */
 export function defaultDeparture(): Date {
@@ -68,10 +87,12 @@ export function defaultDeparture(): Date {
 }
 
 /**
- * Date de départ : un jour parmi trois, puis l'heure par pas de 15 minutes.
+ * Date de départ : aujourd'hui, demain ou un autre jour au calendrier ; l'heure se règle avec − / +
+ * (par 15 minutes) ou en touchant l'heure pour la choisir précisément.
  * Fonctionne pareil sur Android, iOS et web, sans sélecteur natif.
  */
 export function DepartureField({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const dayOffset = Math.round((new Date(value).setHours(0, 0, 0, 0) - today.getTime()) / 86_400_000);
@@ -110,6 +131,18 @@ export function DepartureField({ value, onChange }: { value: Date; onChange: (d:
             </Pressable>
           );
         })}
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ checked: dayOffset > 1 }}
+          accessibilityLabel={dayOffset > 1 ? `Autre jour : ${shortDay.format(value)}, modifier` : 'Choisir un autre jour'}
+          onPress={() => setPicker('date')}
+          style={[styles.chip, styles.chipRow, dayOffset > 1 && styles.chipActive]}
+        >
+          <Ionicons name="calendar-outline" size={16} color={dayOffset > 1 ? colors.white : colors.ink} />
+          <T variant="smallStrong" color={dayOffset > 1 ? colors.white : colors.ink}>
+            {dayOffset > 1 ? shortDay.format(value) : 'Autre jour'}
+          </T>
+        </Pressable>
       </View>
       <View style={[styles.field, { justifyContent: 'space-between' }]}>
         <T variant="body" color={colors.stone}>
@@ -123,11 +156,24 @@ export function DepartureField({ value, onChange }: { value: Date; onChange: (d:
           max={23 * 60 + 45}
           step={15}
           format={(m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`}
+          onPressValue={() => setPicker('time')}
+          valueHint="choisir l’heure"
         />
       </View>
       <T variant="caption" color={colors.stone}>
         {formatDeparture(value)}
       </T>
+      <DeparturePicker
+        visible={picker !== null}
+        focus={picker ?? 'date'}
+        value={value}
+        earliest={earliest}
+        onClose={() => setPicker(null)}
+        onConfirm={(d) => {
+          onChange(d);
+          setPicker(null);
+        }}
+      />
     </View>
   );
 }
@@ -167,4 +213,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  valueButton: {
+    minWidth: 72,
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.saffron,
+  },
 });
