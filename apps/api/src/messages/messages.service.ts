@@ -1,15 +1,33 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { CONTACT_STATUSES, SocketEvent, type MessageDto } from '@soussdrive/shared';
-import { toMessage } from '../common/mappers.js';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CHAT_IMAGE_MAX_MB, CONTACT_STATUSES, SocketEvent, type MessageDto } from '@soussdrive/shared';
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Message } from '../generated/prisma/client.js';
+import { GeoService } from '../pricing/geo.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { CHAT_IMAGE_TYPES, CHAT_UPLOAD_DIR } from './chat-uploads.js';
+import { MediaLinks } from './media-links.js';
 
-/** Messagerie entre le client et le conducteur choisi, pour organiser la course. */
+type NewMessage = Pick<Message, 'kind' | 'body' | 'mediaPath' | 'mediaMime' | 'lat' | 'lng'>;
+
+/**
+ * Messagerie entre le client et le conducteur choisi, pour organiser la course :
+ * texte, photo, vidéo ou position partagée.
+ */
 @Injectable()
 export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
+    private readonly links: MediaLinks,
+    private readonly geo: GeoService,
   ) {}
 
   private async participants(requestId: string, userId: string) {
@@ -24,6 +42,29 @@ export class MessagesService {
     return ride;
   }
 
+  private async openRide(requestId: string, senderId: string) {
+    const ride = await this.participants(requestId, senderId);
+    if (!(CONTACT_STATUSES as readonly string[]).includes(ride.status)) {
+      throw new ConflictException('La messagerie est fermée pour cette course.');
+    }
+    return ride;
+  }
+
+  /** Construit la réponse : les photos et vidéos reçoivent un lien signé temporaire. */
+  private async toDto(m: Message): Promise<MessageDto> {
+    return {
+      id: m.id,
+      requestId: m.requestId,
+      senderId: m.senderId,
+      kind: m.kind,
+      body: m.body,
+      media:
+        m.mediaPath && m.mediaMime ? { url: `/media/${await this.links.sign(m.id)}`, mime: m.mediaMime } : null,
+      location: m.lat !== null && m.lng !== null ? { lat: m.lat, lng: m.lng } : null,
+      createdAt: m.createdAt.toISOString(),
+    };
+  }
+
   async list(requestId: string, userId: string): Promise<MessageDto[]> {
     await this.participants(requestId, userId);
     const rows = await this.prisma.message.findMany({
@@ -31,17 +72,72 @@ export class MessagesService {
       orderBy: { createdAt: 'asc' },
       take: 500,
     });
-    return rows.map(toMessage);
+    return Promise.all(rows.map((r) => this.toDto(r)));
   }
 
-  async send(requestId: string, senderId: string, body: string): Promise<MessageDto> {
-    const ride = await this.participants(requestId, senderId);
-    if (!(CONTACT_STATUSES as readonly string[]).includes(ride.status)) {
-      throw new ConflictException('La messagerie est fermée pour cette course.');
-    }
-    const msg = toMessage(await this.prisma.message.create({ data: { requestId, senderId, body } }));
+  private async create(requestId: string, senderId: string, ride: { clientId: string; driverId: string | null }, data: NewMessage) {
+    const msg = await this.toDto(await this.prisma.message.create({ data: { requestId, senderId, ...data } }));
     const recipient = senderId === ride.clientId ? ride.driverId : ride.clientId;
     this.realtime.toUsers([recipient, senderId], SocketEvent.MESSAGE_NEW, msg);
     return msg;
+  }
+
+  async sendText(requestId: string, senderId: string, body: string): Promise<MessageDto> {
+    const ride = await this.openRide(requestId, senderId);
+    return this.create(requestId, senderId, ride, {
+      kind: 'TEXT',
+      body,
+      mediaPath: null,
+      mediaMime: null,
+      lat: null,
+      lng: null,
+    });
+  }
+
+  /** Position partagée : l'adresse est retrouvée ici pour s'afficher directement dans la bulle. */
+  async sendLocation(requestId: string, senderId: string, lat: number, lng: number): Promise<MessageDto> {
+    const ride = await this.openRide(requestId, senderId);
+    const place = await this.geo.reverse(lat, lng);
+    return this.create(requestId, senderId, ride, {
+      kind: 'LOCATION',
+      body: place.label,
+      mediaPath: null,
+      mediaMime: null,
+      lat,
+      lng,
+    });
+  }
+
+  async sendMedia(requestId: string, senderId: string, file: Express.Multer.File): Promise<MessageDto> {
+    const discard = () => unlink(join(CHAT_UPLOAD_DIR, file.filename)).catch(() => undefined);
+    let ride;
+    try {
+      ride = await this.openRide(requestId, senderId);
+    } catch (err) {
+      await discard();
+      throw err;
+    }
+    const isImage = CHAT_IMAGE_TYPES.has(file.mimetype);
+    if (isImage && file.size > CHAT_IMAGE_MAX_MB * 1024 * 1024) {
+      await discard();
+      throw new BadRequestException(`Une photo ne doit pas dépasser ${CHAT_IMAGE_MAX_MB} Mo.`);
+    }
+    return this.create(requestId, senderId, ride, {
+      kind: isImage ? 'IMAGE' : 'VIDEO',
+      body: '',
+      mediaPath: file.filename,
+      mediaMime: file.mimetype,
+      lat: null,
+      lng: null,
+    });
+  }
+
+  /** Fichier d'un lien signé encore valide. */
+  async mediaFile(token: string): Promise<{ path: string; mime: string }> {
+    const messageId = await this.links.verify(token);
+    if (!messageId) throw new NotFoundException('Ce lien a expiré. Rouvrez la conversation.');
+    const m = await this.prisma.message.findUnique({ where: { id: messageId } });
+    if (!m?.mediaPath || !m.mediaMime) throw new NotFoundException('Fichier introuvable.');
+    return { path: join(CHAT_UPLOAD_DIR, m.mediaPath), mime: m.mediaMime };
   }
 }

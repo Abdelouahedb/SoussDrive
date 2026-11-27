@@ -11,8 +11,8 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "ma.soussdrive.app",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "SoussDrive utilise vos photos pour envoyer la photo de votre permis de conduire.",
-        "NSCameraUsageDescription": "SoussDrive utilise l’appareil photo pour photographier votre permis de conduire."
+        "NSPhotoLibraryUsageDescription": "SoussDrive accède à vos photos pour envoyer la photo de votre permis, et des photos ou vidéos dans la messagerie.",
+        "NSCameraUsageDescription": "SoussDrive utilise l’appareil photo pour photographier votre permis et envoyer des photos dans la messagerie."
       }
     },
     "android": {
@@ -43,8 +43,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "SoussDrive utilise vos photos pour envoyer la photo de votre permis de conduire.",
-          "cameraPermission": "SoussDrive utilise l’appareil photo pour photographier votre permis de conduire."
+          "photosPermission": "SoussDrive accède à vos photos pour envoyer la photo de votre permis, et des photos ou vidéos dans la messagerie.",
+          "cameraPermission": "SoussDrive utilise l’appareil photo pour photographier votre permis et envoyer des photos dans la messagerie.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-video",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SoussDrive utilise votre position pour choisir un lieu, la partager dans la messagerie et, pour les conducteurs, montrer au client où vous êtes pendant la course."
         }
       ]
     ],

@@ -1,6 +1,25 @@
 import * as Location from 'expo-location';
 import { useCallback, useState } from 'react';
 
+/** Au-delà, on abandonne la recherche de position (GPS sans signal, à l'intérieur par exemple). */
+const LOCATE_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 export interface Coords {
   lat: number;
   lng: number;
@@ -21,7 +40,10 @@ export function useCurrentLocation() {
         setError('Autorisez la localisation dans les réglages pour utiliser votre position.');
         return null;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const pos = await withTimeout(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+        LOCATE_TIMEOUT_MS,
+      );
       const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setCoords(c);
       return c;

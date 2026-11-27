@@ -155,9 +155,19 @@ export const createOfferSchema = z.object({
 });
 export type CreateOfferInput = z.input<typeof createOfferSchema>;
 
-export const sendMessageSchema = z.object({
-  body: z.string().trim().min(1, 'Le message est vide.').max(1000),
-});
+/** Message texte, ou position partagée (l'adresse est retrouvée par le serveur). */
+export const sendMessageSchema = z.union([
+  z.object({ body: z.string().trim().min(1, 'Le message est vide.').max(1000) }),
+  z.object({
+    location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+  }),
+]);
+
+/** Taille maximale d'une photo ou d'une vidéo envoyée dans la messagerie. */
+export const CHAT_IMAGE_MAX_MB = 10;
+export const CHAT_VIDEO_MAX_MB = 50;
+/** Durée maximale d'une vidéo choisie dans la galerie. */
+export const CHAT_VIDEO_MAX_SECONDS = 60;
 
 export const createReviewSchema = z.object({
   stars: z.number().int().min(1, 'Choisissez une note.').max(5),

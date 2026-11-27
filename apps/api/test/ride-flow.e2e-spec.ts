@@ -1,9 +1,12 @@
 import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { CHAT_UPLOAD_DIR } from '../src/messages/chat-uploads.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -37,6 +40,9 @@ describe('Parcours d’une course (e2e)', () => {
   afterAll(async () => {
     const reqs = await prisma.rideRequest.findMany({ where: { clientId: { in: createdUsers } }, select: { id: true } });
     const ids = reqs.map((r) => r.id);
+    // Fichiers envoyés dans la messagerie pendant le test.
+    const media = await prisma.message.findMany({ where: { requestId: { in: ids }, mediaPath: { not: null } } });
+    await Promise.all(media.map((m) => unlink(join(CHAT_UPLOAD_DIR, m.mediaPath!)).catch(() => undefined)));
     await prisma.commission.deleteMany({ where: { requestId: { in: ids } } });
     await prisma.review.deleteMany({ where: { requestId: { in: ids } } });
     await prisma.rideRequest.updateMany({ where: { id: { in: ids } }, data: { acceptedOfferId: null } });
@@ -142,6 +148,38 @@ describe('Parcours d’une course (e2e)', () => {
     await http().post(`/requests/${id}/messages`).set(auth(client)).send({ body: 'Je suis devant la fac.' }).expect(201);
     const msgs = await http().get(`/requests/${id}/messages`).set(auth(winner)).expect(200);
     expect(msgs.body).toHaveLength(1);
+    expect(msgs.body[0].kind).toBe('TEXT');
+
+    // Position partagée : l'adresse est retrouvée par le serveur.
+    const loc = await http()
+      .post(`/requests/${id}/messages`)
+      .set(auth(winner))
+      .send({ location: { lat: 30.4215, lng: -9.5905 } })
+      .expect(201);
+    expect(loc.body).toMatchObject({ kind: 'LOCATION', location: { lat: 30.4215, lng: -9.5905 } });
+    expect(loc.body.body.length).toBeGreaterThan(0);
+
+    // Photo : envoyée en multipart, lisible par lien signé sans jeton, refusée avec un faux lien.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const photo = await http()
+      .post(`/requests/${id}/messages/media`)
+      .set(auth(client))
+      .attach('file', png, { filename: 'photo.png', contentType: 'image/png' })
+      .expect(201);
+    expect(photo.body.kind).toBe('IMAGE');
+    expect(photo.body.media.url).toMatch(/^\/media\//);
+    const served = await http().get(photo.body.media.url).expect(200);
+    expect(served.headers['content-type']).toMatch(/image\/png/);
+    await http().get('/media/ceci-n-est-pas-un-lien-valide-du-tout').expect(404);
+    // Un fichier qui n'est ni une photo ni une vidéo est refusé.
+    await http()
+      .post(`/requests/${id}/messages/media`)
+      .set(auth(client))
+      .attach('file', Buffer.from('bonjour'), { filename: 'note.txt', contentType: 'text/plain' })
+      .expect(400);
 
     // Le conducteur partage sa position : le client voit sa distance jusqu'au point de départ.
     await http().post(`/requests/${id}/location`).set(auth(winner)).send({ lat: 30.4, lng: -9.56 }).expect(204);

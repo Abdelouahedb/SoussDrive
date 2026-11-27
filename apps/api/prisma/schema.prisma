@@ -186,12 +186,27 @@ model Dismissal {
   @@id([requestId, driverId])
 }
 
+enum MessageKind {
+  TEXT
+  IMAGE
+  VIDEO
+  LOCATION
+}
+
 model Message {
-  id        String   @id @default(uuid()) @db.Uuid
-  requestId String   @db.Uuid
-  senderId  String   @db.Uuid
-  body      String
-  createdAt DateTime @default(now())
+  id        String      @id @default(uuid()) @db.Uuid
+  requestId String      @db.Uuid
+  senderId  String      @db.Uuid
+  kind      MessageKind @default(TEXT)
+  /// Texte du message, ou adresse lisible pour une position partagée.
+  body      String      @default("")
+  /// Photo ou vidéo : nom du fichier (dossier uploads/chat), jamais servi publiquement.
+  mediaPath String?
+  mediaMime String?
+  /// Position partagée.
+  lat       Float?
+  lng       Float?
+  createdAt DateTime    @default(now())
 
   request RideRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   sender  User        @relation(fields: [senderId], references: [id])

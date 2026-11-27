@@ -1,6 +1,5 @@
 import type {
   MeDto,
-  MessageDto,
   OfferDto,
   PublicUserDto,
   RideRequestDto,
@@ -129,14 +128,3 @@ export function toRequest(r: RequestRow, viewerId: string): RideRequestDto {
     driverLocation,
   };
 }
-
-export function toMessage(m: {
-  id: string;
-  requestId: string;
-  senderId: string;
-  body: string;
-  createdAt: Date;
-}): MessageDto {
-  return { ...m, createdAt: m.createdAt.toISOString() };
-}
-

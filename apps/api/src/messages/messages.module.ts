@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { MessagesController } from './messages.controller.js';
+import { MediaLinks } from './media-links.js';
+import { MediaController, MessagesController } from './messages.controller.js';
 import { MessagesService } from './messages.service.js';
 
-@Module({ controllers: [MessagesController], providers: [MessagesService] })
+@Module({ controllers: [MessagesController, MediaController], providers: [MessagesService, MediaLinks] })
 export class MessagesModule {}

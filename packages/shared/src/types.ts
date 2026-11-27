@@ -124,11 +124,18 @@ export interface PlaceResultDto {
   inRegion: boolean;
 }
 
+export type MessageKind = 'TEXT' | 'IMAGE' | 'VIDEO' | 'LOCATION';
+
 export interface MessageDto {
   id: string;
   requestId: string;
   senderId: string;
+  kind: MessageKind;
+  /** Texte du message ; pour une position, l'adresse lisible. */
   body: string;
+  /** Photo ou vidéo : lien signé, valable quelques heures, réservé aux participants de la course. */
+  media: { url: string; mime: string } | null;
+  location: { lat: number; lng: number } | null;
   createdAt: string;
 }
 
