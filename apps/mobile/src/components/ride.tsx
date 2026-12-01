@@ -94,8 +94,8 @@ export function RequestCard({
       style={({ pressed }) => [styles.ticket, pressed && { opacity: 0.9 }]}
     >
       <View style={styles.ticketMain}>
-        <View style={[styles.priceRow, { justifyContent: 'space-between' }]}>
-          <T variant="smallStrong" color={colors.stone}>
+        <View style={styles.ticketHead}>
+          <T variant="smallStrong" color={colors.stone} style={{ flexShrink: 0, maxWidth: '100%' }}>
             {formatDeparture(r.departureAt)}
           </T>
           {badge}
@@ -221,6 +221,15 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2.5, backgroundColor: colors.surface },
   rail: { flex: 1, width: 2, backgroundColor: colors.ink, marginVertical: 2, minHeight: 14 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  // Date et statut : le statut passe à la ligne s'il n'y a pas la place (grand texte, petit écran).
+  ticketHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: space.sm,
+    rowGap: space.xs,
+  },
   ticket: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

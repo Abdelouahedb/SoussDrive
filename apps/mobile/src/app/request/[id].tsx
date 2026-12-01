@@ -45,8 +45,8 @@ export default function RequestDetail() {
       ) : null}
 
       <Card>
-        <View style={styles.between}>
-          <T variant="smallStrong" color={colors.stone}>
+        <View style={styles.head}>
+          <T variant="smallStrong" color={colors.stone} style={{ flexShrink: 0, maxWidth: '100%' }}>
             {formatDeparture(r.departureAt)}
           </T>
           <StatusPill status={r.status} />
@@ -349,6 +349,15 @@ function DriverActions({ r }: { r: RideRequestDto }) {
 }
 
 const styles = StyleSheet.create({
+  // Date et statut : le statut passe sous la date s'il n'y a pas la place (grand texte, petit écran).
+  head: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: space.sm,
+    rowGap: space.xs,
+  },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md },
   priceBox: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.md },
   note: { backgroundColor: colors.lime, borderRadius: 12, padding: space.md, gap: 2 },
