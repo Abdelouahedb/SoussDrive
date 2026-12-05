@@ -25,7 +25,7 @@
 - API en ESM : imports relatifs avec le suffixe `.js`.
 - Après toute modification de `packages/shared`, lancer `pnpm build:shared` (l'API et l'app lisent `dist`).
 - Ne jamais lancer `prettier --write` sur les fichiers de l'app mobile.
-- Pas de commit pendant l'implémentation : Abdelouahed valide chaque commit. Un seul commit à la fin, après son accord, sans `.env`, `docs/diagrams/*.pdf` ni `docs/taiga/`.
+- Un commit par tâche sur la branche `solde-prepaye` (accord d'Abdelouahed le 5 décembre 2026). Message en français, une phrase qui décrit le changement, terminé par la ligne `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Ne jamais fusionner dans `main` ni pousser. Ne jamais commiter `.env`, `docs/diagrams/*.pdf`, `docs/taiga/` ni `.superpowers/`.
 - Les tests du `WalletService` tournent contre la vraie base (comme tous les tests de l'API), dans `apps/api/test/wallet.e2e-spec.ts`.
 
 ## Review Focus
@@ -87,6 +87,8 @@ describe('solde prépayé', () => {
     expect(adjustWalletSchema.safeParse({ amountMad: 0, note: 'Correction' }).success).toBe(false);
     expect(adjustWalletSchema.safeParse({ amountMad: 5001, note: 'Correction' }).success).toBe(false);
     expect(adjustWalletSchema.safeParse({ amountMad: 10.555, note: 'Correction' }).success).toBe(false);
+    // 10.55 * 100 = 1055.0000000000002 en virgule flottante : doit rester accepté.
+    expect(adjustWalletSchema.safeParse({ amountMad: 10.55, note: 'Correction' }).success).toBe(true);
     expect(adjustWalletSchema.safeParse({ amountMad: 10, note: 'ab' }).success).toBe(false);
   });
 });
@@ -130,7 +132,7 @@ Expected: un dossier `…_driver_wallet` avec `migration.sql`.
 ```sql
 -- Reprise des commissions impayées : elles deviennent le solde de départ (négatif) du conducteur.
 INSERT INTO "WalletEntry" ("id", "driverId", "kind", "amountCentimes", "balanceAfterCentimes", "note", "createdAt")
-SELECT gen_random_uuid(), "driverId", 'OPENING', -ROUND(SUM("amountMad") * 100)::int, -ROUND(SUM("amountMad") * 100)::int,
+SELECT gen_random_uuid(), "driverId", 'OPENING'::"WalletEntryKind", -ROUND(SUM("amountMad") * 100)::int, -ROUND(SUM("amountMad") * 100)::int,
        'Commissions impayées avant le solde prépayé', now()
 FROM "Commission" WHERE "status" = 'DUE' GROUP BY "driverId";
 
@@ -391,9 +393,10 @@ Run : `pnpm --filter @soussdrive/shared test`, `pnpm typecheck`, `pnpm --filter 
 Expected: tout passe.
 
 - [ ] **Step 3: Check in the app** (aperçus `api` et `mobile-web`, format mobile 375×812) :
-  - Brahim (06 00 00 00 11, 5 MAD) : le fil affiche « Solde bas » ; une offre sur une demande moto est refusée avec le bouton « Recharger » ; recharge de 100 MAD par le paiement simulé ; l'offre passe.
+  - Salma (06 00 00 00 02) publie une demande moto à 60 MAD (commission 6 MAD, plus que les 5 MAD de Brahim).
+  - Brahim (06 00 00 00 11, 5 MAD) : le fil affiche « Solde bas » ; son offre sur cette demande est refusée avec le bouton « Recharger » ; recharge de 100 MAD par le paiement simulé ; l'offre passe.
   - Hassan (06 00 00 00 10) : le profil affiche « Mon solde » à −37,30 MAD en rouge et la ligne « Commissions impayées avant le solde prépayé ».
   - Admin (06 00 00 00 01) : « Soldes des conducteurs » triés ; crédit de 50 MAD à Hassan avec un motif ; les tuiles « Soldes négatifs » et « Soldes prépayés » changent.
   - Revenir au format bureau à la fin.
 
-- [ ] **Step 4: Ask for the commit** : montrer le résumé à Abdelouahed et demander l'accord avant de commiter (spec, plan et code ensemble).
+- [ ] **Step 4: Ask before merging** : montrer le résumé à Abdelouahed et demander son accord avant de fusionner `solde-prepaye` dans `main` et de pousser.
