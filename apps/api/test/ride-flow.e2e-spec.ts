@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { CHAT_UPLOAD_DIR } from '../src/messages/chat-uploads.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { ExpiryService } from '../src/requests/expiry.service.js';
+import { LifecycleService } from '../src/requests/lifecycle.service.js';
 
 /**
  * Parcours complet de la réunion, contre une vraie base PostgreSQL (docker compose up -d db) :
@@ -44,6 +45,7 @@ describe('Parcours d’une course (e2e)', () => {
     // Fichiers envoyés dans la messagerie pendant le test.
     const media = await prisma.message.findMany({ where: { requestId: { in: ids }, mediaPath: { not: null } } });
     await Promise.all(media.map((m) => unlink(join(CHAT_UPLOAD_DIR, m.mediaPath!)).catch(() => undefined)));
+    await prisma.walletEntry.deleteMany({ where: { driverId: { in: createdUsers } } });
     await prisma.commission.deleteMany({ where: { requestId: { in: ids } } });
     await prisma.review.deleteMany({ where: { requestId: { in: ids } } });
     await prisma.rideRequest.updateMany({ where: { id: { in: ids } }, data: { acceptedOfferId: null } });
@@ -51,6 +53,29 @@ describe('Parcours d’une course (e2e)', () => {
     await prisma.user.deleteMany({ where: { id: { in: createdUsers } } });
     await app.close();
   });
+
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+  const ride = (clientId: string, status: 'OPEN' | 'MATCHED' | 'COMPLETED', departureAt: Date, extra: object = {}) =>
+    prisma.rideRequest.create({
+      data: {
+        clientRequestId: randomUUID(),
+        clientId,
+        originLabel: 'Agadir',
+        originLat: 30.42,
+        originLng: -9.59,
+        destLabel: 'Inezgane',
+        destLat: 30.35,
+        destLng: -9.54,
+        departureAt,
+        vehicleType: 'CAR',
+        seats: 1,
+        distanceKm: 12,
+        minPriceMad: 20,
+        priceMad: 30,
+        status,
+        ...extra,
+      },
+    });
 
   it('déroule une course de bout en bout', async () => {
     const http = () => request(app.getHttpServer());
@@ -105,6 +130,10 @@ describe('Parcours d’une course (e2e)', () => {
     // Un conducteur au permis non vérifié ne peut pas répondre.
     await http().post(`/requests/${id}/offers`).set(auth(d1)).send({ priceMad: body.priceMad }).expect(403);
     await prisma.driverProfile.updateMany({ where: { userId: { in: [d1.user.id, d2.user.id] } }, data: { licenseStatus: 'APPROVED' } });
+    // Chaque conducteur recharge 100 MAD : la commission sera prélevée sur ce solde.
+    for (const d of [d1, d2]) {
+      await http().post('/wallet/top-ups').set(auth(d)).send({ amountMad: 100, idempotencyKey: randomUUID() }).expect(200);
+    }
 
     // La demande apparaît dans le fil du conducteur.
     const feed = await http().get('/requests/feed').set(auth(d1)).expect(200);
@@ -226,37 +255,23 @@ describe('Parcours d’une course (e2e)', () => {
     expect(commission?.amountMad).toBeCloseTo(winnerPrice * commission!.rate, 2);
     const earnings = await http().get('/users/me/earnings').set(auth(winner)).expect(200);
     expect(earnings.body).toMatchObject({ rides: 1, grossMad: winnerPrice });
+
+    // La commission est prélevée sur le solde du conducteur choisi, pas sur celui de l'autre.
+    const w = await http().get('/wallet').set(auth(winner)).expect(200);
+    expect(w.body.balanceMad).toBeCloseTo(100 - commission!.amountMad, 2);
+    expect(w.body.entries[0]).toMatchObject({ kind: 'COMMISSION', ride: { requestId: id } });
+    expect(commission!.status).toBe('PAID');
+    const l = await http().get('/wallet').set(auth(loser)).expect(200);
+    expect(l.body.balanceMad).toBe(100);
   });
 
   it('fait expirer les courses périmées et confirme les arrivées oubliées', async () => {
     const client = await register('CLIENT', 5);
     const driver = await register('DRIVER', 6, { type: 'CAR', model: 'Dacia Logan', plate: '3-A-40', seats: 4 });
-    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
-    const ride = (status: 'OPEN' | 'MATCHED' | 'COMPLETED', departureAt: Date, extra: object = {}) =>
-      prisma.rideRequest.create({
-        data: {
-          clientRequestId: randomUUID(),
-          clientId: client.user.id,
-          originLabel: 'Agadir',
-          originLat: 30.42,
-          originLng: -9.59,
-          destLabel: 'Inezgane',
-          destLat: 30.35,
-          destLng: -9.54,
-          departureAt,
-          vehicleType: 'CAR',
-          seats: 1,
-          distanceKm: 12,
-          minPriceMad: 20,
-          priceMad: 30,
-          status,
-          ...extra,
-        },
-      });
-    const oldOpen = await ride('OPEN', hoursAgo(2));
-    const recentOpen = await ride('OPEN', hoursAgo(0.5));
-    const oldMatched = await ride('MATCHED', hoursAgo(7), { driverId: driver.user.id });
-    const forgotten = await ride('COMPLETED', hoursAgo(30), { driverId: driver.user.id, completedAt: hoursAgo(25) });
+    const oldOpen = await ride(client.user.id, 'OPEN', hoursAgo(2));
+    const recentOpen = await ride(client.user.id, 'OPEN', hoursAgo(0.5));
+    const oldMatched = await ride(client.user.id, 'MATCHED', hoursAgo(7), { driverId: driver.user.id });
+    const forgotten = await ride(client.user.id, 'COMPLETED', hoursAgo(30), { driverId: driver.user.id, completedAt: hoursAgo(25) });
 
     await app.get(ExpiryService).run();
 
@@ -265,7 +280,25 @@ describe('Parcours d’une course (e2e)', () => {
     expect(await status(recentOpen.id)).toBe('OPEN');
     expect(await status(oldMatched.id)).toBe('EXPIRED');
     expect(await status(forgotten.id)).toBe('CONFIRMED');
-    expect(await prisma.commission.findUnique({ where: { requestId: forgotten.id } })).not.toBeNull();
+    const commission = await prisma.commission.findUnique({ where: { requestId: forgotten.id } });
+    expect(commission).not.toBeNull();
+    // Solde négatif admis : la commission est prélevée même sans recharge.
+    const profile = await prisma.driverProfile.findUniqueOrThrow({ where: { userId: driver.user.id } });
+    expect(profile.balanceCentimes).toBe(-Math.round(commission!.amountMad * 100));
+    expect(await prisma.walletEntry.count({ where: { driverId: driver.user.id, kind: 'COMMISSION', commissionId: commission!.id } })).toBe(1);
+  });
+
+  it('ne prélève qu’une fois si deux confirmations arrivent ensemble', async () => {
+    const client = await register('CLIENT', 7);
+    const driver = await register('DRIVER', 8, { type: 'CAR', model: 'Dacia Duster', plate: '4-A-40', seats: 4 });
+    const completed = await ride(client.user.id, 'COMPLETED', hoursAgo(2), { driverId: driver.user.id, completedAt: hoursAgo(1) });
+
+    const lifecycle = app.get(LifecycleService);
+    const results = await Promise.all([lifecycle.close(completed.id), lifecycle.close(completed.id)]);
+    expect([...results].sort()).toEqual([false, true]);
+
+    const commission = await prisma.commission.findUniqueOrThrow({ where: { requestId: completed.id } });
+    expect(await prisma.walletEntry.count({ where: { commissionId: commission.id } })).toBe(1);
   });
 
   it('refuse les routes protégées sans jeton et les rôles non autorisés', async () => {

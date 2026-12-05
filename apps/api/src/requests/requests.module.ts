@@ -5,8 +5,10 @@ import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
 import { RequestsController } from './requests.controller.js';
 import { RequestsService } from './requests.service.js';
+import { WalletModule } from '../wallet/wallet.module.js';
 
 @Module({
+  imports: [WalletModule],
   controllers: [RequestsController, OffersController],
   providers: [RequestsService, OffersService, LifecycleService, ExpiryService],
 })

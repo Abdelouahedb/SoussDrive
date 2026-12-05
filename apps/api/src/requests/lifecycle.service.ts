@@ -1,9 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { canStartRide, SocketEvent, splitFare, startAllowedFrom, type LatLng } from '@soussdrive/shared';
+import { canStartRide, fromCentimes, SocketEvent, splitFare, startAllowedFrom, toCentimes, type LatLng } from '@soussdrive/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../pricing/routing.service.js';
 import { SettingsService } from '../pricing/settings.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { WalletService } from '../wallet/wallet.service.js';
 
 /** On ne garde pas la position du conducteur une fois la course finie. */
 const CLEAR_LOCATION = {
@@ -26,6 +27,7 @@ export class LifecycleService {
     private readonly settings: SettingsService,
     private readonly realtime: RealtimeService,
     private readonly routing: RoutingService,
+    private readonly wallet: WalletService,
   ) {}
 
   /**
@@ -89,27 +91,43 @@ export class LifecycleService {
   }
 
   /**
-   * Clôt une course terminée (statut COMPLETED) et enregistre la commission SoussDrive.
+   * Clôt une course terminée (statut COMPLETED), enregistre la commission SoussDrive et la prélève
+   * sur le solde du conducteur, dans la même transaction. Un solde insuffisant ne bloque jamais la clôture.
    * Sert à la confirmation du client et à la confirmation automatique (voir ExpiryService).
    * Renvoie false si la course n'était pas, ou plus, à confirmer.
    */
   async close(id: string, where: { clientId?: string } = {}): Promise<boolean> {
     const settings = await this.settings.get();
-    const closed = await this.prisma.$transaction(async (tx) => {
+    const debit = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.rideRequest.updateMany({
         where: { id, ...where, status: 'COMPLETED' },
         data: { status: 'CONFIRMED', confirmedAt: new Date() },
       });
-      if (!count) return false;
+      if (!count) return null;
       const ride = await tx.rideRequest.findUniqueOrThrow({ where: { id } });
       const { commissionMad } = splitFare(ride.finalPriceMad ?? ride.priceMad, settings.commissionRate);
-      await tx.commission.create({
-        data: { requestId: id, driverId: ride.driverId!, amountMad: commissionMad, rate: settings.commissionRate },
+      const driverId = ride.driverId!;
+      const commission = await tx.commission.create({
+        data: {
+          requestId: id,
+          driverId,
+          amountMad: commissionMad,
+          rate: settings.commissionRate,
+          status: 'PAID',
+          paidAt: new Date(),
+        },
       });
-      return true;
+      const balanceCentimes = await this.wallet.apply(tx, driverId, {
+        kind: 'COMMISSION',
+        amountCentimes: -toCentimes(commissionMad),
+        commissionId: commission.id,
+      });
+      return { driverId, balanceCentimes };
     });
-    if (closed) await this.notify(id);
-    return closed;
+    if (!debit) return false;
+    await this.notify(id);
+    this.realtime.toUsers([debit.driverId], SocketEvent.WALLET_UPDATED, { balanceMad: fromCentimes(debit.balanceCentimes) });
+    return true;
   }
 
   /**
