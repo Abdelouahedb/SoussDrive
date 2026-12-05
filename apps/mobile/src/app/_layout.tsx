@@ -89,6 +89,7 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={role === 'ADMIN'}>
         <Stack.Screen name="admin" options={{ headerShown: false }} />
+        <Stack.Screen name="driver-wallet/[id]" options={{ title: 'Solde du conducteur' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="request/[id]" options={{ title: 'Détails de la course' }} />

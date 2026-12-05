@@ -1,9 +1,10 @@
 import { computeMinPrice, pricingSettingsSchema, type PricingSettings } from '@soussdrive/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button, Card, ErrorText, Field, Loading, Pill, Screen, SectionTitle, T } from '@/components/ui';
-import { useAdminCommissions } from '@/hooks/api-hooks';
+import { useAdminCommissions, useAdminWallets } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
 import { formatDeparture, formatMad } from '@/lib/format';
 import { colors, space } from '@/theme/tokens';
@@ -35,17 +36,8 @@ export default function AdminSettings() {
   const qc = useQueryClient();
   const current = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api<PricingSettings>('/admin/settings') });
   const commissions = useAdminCommissions();
-  // Total dû par conducteur : ce que l'admin doit réclamer à chacun.
-  const dueByDriver = Object.values(
-    (commissions.data ?? [])
-      .filter((c) => c.status === 'DUE')
-      .reduce<Record<string, { name: string; total: number; count: number }>>((acc, c) => {
-        const d = (acc[c.driver.id] ??= { name: c.driver.fullName, total: 0, count: 0 });
-        d.total += c.amountMad;
-        d.count += 1;
-        return acc;
-      }, {}),
-  ).sort((a, b) => b.total - a.total);
+  // Solde de chaque conducteur, les plus endettés en premier (ordre du serveur).
+  const wallets = useAdminWallets();
   /** Valeurs saisies ; null tant que l'admin n'a rien modifié (on affiche alors les valeurs enregistrées). */
   const [edited, setForm] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,15 +68,6 @@ export default function AdminSettings() {
       setError(e instanceof ApiError ? e.message : 'L’enregistrement a échoué.');
     } finally {
       setBusy(false);
-    }
-  };
-
-  const markPaid = async (id: string) => {
-    try {
-      await api(`/admin/commissions/${id}/paid`, { method: 'POST' });
-      await qc.invalidateQueries({ queryKey: ['admin'] });
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'La commission n’a pas été mise à jour.');
     }
   };
 
@@ -128,21 +111,29 @@ export default function AdminSettings() {
           Les commissions apparaissent ici à chaque course confirmée.
         </T>
       ) : null}
-      {dueByDriver.length ? (
+      {wallets.data?.length ? (
         <Card style={{ gap: space.xs }}>
-          <T variant="smallStrong">À encaisser par conducteur</T>
-          {dueByDriver.map((d) => (
-            <View key={d.name} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <T variant="small">
-                {d.name} ({d.count})
+          <T variant="smallStrong">Soldes des conducteurs</T>
+          {wallets.data.map((w) => (
+            <Pressable
+              key={w.driver.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Solde de ${w.driver.fullName}`}
+              onPress={() => router.push({ pathname: '/driver-wallet/[id]', params: { id: w.driver.id } })}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, minHeight: 44 }}
+            >
+              <T variant="small" style={{ flexShrink: 1 }}>
+                {w.driver.fullName}
               </T>
-              <T variant="smallStrong">{formatMad(Math.round(d.total * 100) / 100)}</T>
-            </View>
+              <T variant="smallStrong" color={w.balanceMad < 0 ? colors.pomegranate : colors.ink}>
+                {formatMad(w.balanceMad)}
+              </T>
+            </Pressable>
           ))}
         </Card>
       ) : null}
       {commissions.data?.map((c) => (
-        <Card key={c.id} style={{ gap: space.sm }}>
+        <Card key={c.id}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm }}>
             <View style={{ flexShrink: 1 }}>
               <T variant="bodyStrong">{formatMad(c.amountMad)}</T>
@@ -153,9 +144,8 @@ export default function AdminSettings() {
                 {c.ride.origin} → {c.ride.destination}, {formatDeparture(c.ride.departureAt)}, course à {formatMad(c.ride.priceMad)}
               </T>
             </View>
-            <Pill tone={c.status === 'PAID' ? 'argan' : 'saffron'} label={c.status === 'PAID' ? 'Encaissée' : 'À encaisser'} />
+            <Pill tone="argan" label="Prélevée sur le solde" />
           </View>
-          {c.status === 'DUE' ? <Button label="Marquer comme encaissée" kind="ghost" onPress={() => markPaid(c.id)} /> : null}
         </Card>
       ))}
     </Screen>
