@@ -84,6 +84,31 @@ export const licenseStatusLabel: Record<LicenseStatus, string> = {
   REJECTED: 'Permis refusé',
 };
 
+/**
+ * Résultat de la comparaison des visages, enregistré avec le dossier du permis.
+ * Un selfie sans visage ou avec plusieurs personnes est refusé avant l'enregistrement.
+ */
+export const FaceCheck = {
+  COMPUTED: 'COMPUTED',
+  NO_FACE_ON_LICENSE: 'NO_FACE_ON_LICENSE',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+export type FaceCheck = (typeof FaceCheck)[keyof typeof FaceCheck];
+
+/** Motif choisi par l'admin quand il refuse un permis ; le conducteur le voit dans son profil. */
+export const LicenseRejectReason = {
+  BLURRY: 'BLURRY',
+  FACE_MISMATCH: 'FACE_MISMATCH',
+  INVALID_LICENSE: 'INVALID_LICENSE',
+} as const;
+export type LicenseRejectReason = (typeof LicenseRejectReason)[keyof typeof LicenseRejectReason];
+
+export const licenseRejectReasonLabel: Record<LicenseRejectReason, string> = {
+  BLURRY: 'Photo floue ou illisible',
+  FACE_MISMATCH: 'Le visage ne correspond pas',
+  INVALID_LICENSE: 'Permis non valable',
+};
+
 /** Statuts dans lesquels client et conducteur peuvent se contacter. */
 export const CONTACT_STATUSES: readonly RequestStatus[] = [
   RequestStatus.MATCHED,

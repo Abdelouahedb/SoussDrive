@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LicenseRejectReason } from './enums.js';
 import { MAX_SEATS } from './pricing.js';
 import { ADJUST_MAX_MAD, TOPUP_MAX_MAD, TOPUP_MIN_MAD } from './rules.js';
 import { toCentimes } from './wallet.js';
@@ -213,7 +214,15 @@ export const pricingSettingsSchema = z.object({
   commissionRate: z.number().min(0).max(0.5),
 });
 
-export const reviewLicenseSchema = z.object({ decision: z.enum(['APPROVED', 'REJECTED']) });
+/** Décision de l'admin sur un permis : un refus porte toujours un motif, que le conducteur verra. */
+export const reviewLicenseSchema = z.discriminatedUnion('decision', [
+  z.object({ decision: z.literal('APPROVED') }),
+  z.object({
+    decision: z.literal('REJECTED'),
+    reason: z.enum(LicenseRejectReason, 'Choisissez un motif de refus.'),
+  }),
+]);
+export type ReviewLicenseInput = z.input<typeof reviewLicenseSchema>;
 export const setUserActiveSchema = z.object({ isActive: z.boolean() });
 
 export const topUpSchema = z.object({
