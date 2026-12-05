@@ -42,3 +42,12 @@ export function expiryCutoffs(now: Date = new Date()) {
     completedBefore: new Date(now.getTime() - AUTO_CONFIRM_AFTER_MIN * MIN),
   };
 }
+
+/** Solde prépayé du conducteur (montants en dirhams entiers pour les recharges). */
+export const TOPUP_MIN_MAD = 20;
+export const TOPUP_MAX_MAD = 1000;
+export const TOPUP_PRESETS_MAD = [50, 100, 200] as const;
+/** En dessous de ce solde, l'app prévient le conducteur de recharger. */
+export const LOW_BALANCE_MAD = 20;
+/** Montant maximum d'un ajustement manuel par l'administrateur. */
+export const ADJUST_MAX_MAD = 5000;

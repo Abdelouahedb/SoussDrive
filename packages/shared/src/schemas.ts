@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_SEATS } from './pricing.js';
+import { ADJUST_MAX_MAD, TOPUP_MAX_MAD, TOPUP_MIN_MAD } from './rules.js';
 
 /** Numéro marocain : 06…, 07…, 05… ou +212…, normalisé en +212XXXXXXXXX. */
 export const phoneSchema = z
@@ -213,3 +214,28 @@ export const pricingSettingsSchema = z.object({
 
 export const reviewLicenseSchema = z.object({ decision: z.enum(['APPROVED', 'REJECTED']) });
 export const setUserActiveSchema = z.object({ isActive: z.boolean() });
+
+export const topUpSchema = z.object({
+  amountMad: z
+    .number()
+    .int('Le montant doit être un nombre entier de dirhams.')
+    .min(TOPUP_MIN_MAD, `Le montant minimum est de ${TOPUP_MIN_MAD} MAD.`)
+    .max(TOPUP_MAX_MAD, 'Le montant maximum est de 1 000 MAD.'),
+  idempotencyKey: z.uuid(),
+});
+export type TopUpInput = z.input<typeof topUpSchema>;
+
+export const adjustWalletSchema = z.object({
+  amountMad: z
+    .number()
+    .refine((v) => v !== 0, 'Indiquez un montant différent de zéro.')
+    .refine((v) => Math.abs(v) <= ADJUST_MAX_MAD, 'Le montant ne peut pas dépasser 5 000 MAD.')
+    // Tolère l'erreur de virgule flottante : 10.55 * 100 = 1055.0000000000002.
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Deux chiffres après la virgule au maximum.'),
+  note: z
+    .string()
+    .trim()
+    .min(3, 'Indiquez le motif (3 caractères au moins).')
+    .max(200, 'Le motif est trop long (200 caractères au maximum).'),
+});
+export type AdjustWalletInput = z.input<typeof adjustWalletSchema>;

@@ -90,3 +90,20 @@ export const CONTACT_STATUSES: readonly RequestStatus[] = [
   RequestStatus.IN_PROGRESS,
   RequestStatus.COMPLETED,
 ];
+
+export const WalletEntryKind = {
+  TOPUP: 'TOPUP',
+  COMMISSION: 'COMMISSION',
+  ADMIN_CREDIT: 'ADMIN_CREDIT',
+  ADMIN_DEBIT: 'ADMIN_DEBIT',
+  OPENING: 'OPENING',
+} as const;
+export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
+
+export const walletEntryKindLabel: Record<WalletEntryKind, string> = {
+  TOPUP: 'Recharge',
+  COMMISSION: 'Commission',
+  ADMIN_CREDIT: 'Crédit SoussDrive',
+  ADMIN_DEBIT: 'Débit SoussDrive',
+  OPENING: 'Commissions impayées avant le solde prépayé',
+};

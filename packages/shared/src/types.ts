@@ -5,6 +5,7 @@ import type {
   RequestStatus,
   Role,
   VehicleType,
+  WalletEntryKind,
 } from './enums.js';
 import type { MinPriceBreakdown } from './pricing.js';
 
@@ -190,5 +191,33 @@ export const SocketEvent = {
   OFFER_UPDATED: 'offer:updated',
   MESSAGE_NEW: 'message:new',
   DRIVER_LOCATION: 'driver:location',
+  WALLET_UPDATED: 'wallet:updated',
 } as const;
 export type SocketEvent = (typeof SocketEvent)[keyof typeof SocketEvent];
+
+export interface WalletEntryDto {
+  id: string;
+  kind: WalletEntryKind;
+  /** Montant signé : positif = crédit, négatif = débit. */
+  amountMad: number;
+  balanceAfterMad: number;
+  note: string | null;
+  ride: { requestId: string; origin: string; destination: string } | null;
+  createdAt: string;
+}
+
+export interface WalletDto {
+  balanceMad: number;
+  low: boolean;
+  entries: WalletEntryDto[];
+}
+
+export interface AdminWalletDto extends WalletDto {
+  driver: { id: string; fullName: string; phone: string };
+}
+
+export interface DriverWalletRowDto {
+  driver: { id: string; fullName: string; phone: string };
+  balanceMad: number;
+  lastEntryAt: string | null;
+}
