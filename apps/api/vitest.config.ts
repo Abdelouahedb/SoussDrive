@@ -8,5 +8,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // Les paquets CommonJS se chargent comme sous Node, comme dans l'API. Sinon Vitest enveloppe
+    // OpenCV.js, qui s'exporte comme une promesse, dans un objet « thenable » et son import échoue.
+    deps: { interopDefault: false },
   },
 });
