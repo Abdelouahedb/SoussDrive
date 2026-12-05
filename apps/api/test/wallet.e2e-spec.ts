@@ -5,6 +5,8 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SettingsService } from '../src/pricing/settings.service.js';
+import { WalletService } from '../src/wallet/wallet.service.js';
 
 /** Solde prépayé du conducteur : recharge simulée, idempotence et cohérence du solde (vraie base PostgreSQL). */
 describe('Solde prépayé du conducteur (e2e)', () => {
@@ -32,6 +34,8 @@ describe('Solde prépayé du conducteur (e2e)', () => {
   let client: Awaited<ReturnType<typeof register>>;
   let d1: Awaited<ReturnType<typeof register>>;
   let d2: Awaited<ReturnType<typeof register>>;
+  let d4: Awaited<ReturnType<typeof register>>;
+  let openRequestId: string;
   const key = randomUUID();
 
   beforeAll(async () => {
@@ -43,10 +47,38 @@ describe('Solde prépayé du conducteur (e2e)', () => {
     client = await register('CLIENT', 1);
     d1 = await register('DRIVER', 2, vehicle('1-A-40'));
     d2 = await register('DRIVER', 3, vehicle('2-A-40'));
+
+    // Les montants attendus ci-dessous (20,00 MAD pour 200 MAD) supposent la commission de 0,1 des réglages.
+    expect((await app.get(SettingsService).get()).commissionRate).toBe(0.1);
+    // Conducteur au solde nul et au permis vérifié, face à une demande ouverte à 200 MAD.
+    d4 = await register('DRIVER', 4, vehicle('4-A-40'));
+    await prisma.driverProfile.update({ where: { userId: d4.user.id }, data: { licenseStatus: 'APPROVED' } });
+    const open = await prisma.rideRequest.create({
+      data: {
+        clientRequestId: randomUUID(),
+        clientId: client.user.id,
+        originLabel: 'Agadir',
+        originLat: 30.42,
+        originLng: -9.59,
+        destLabel: 'Inezgane',
+        destLat: 30.35,
+        destLng: -9.54,
+        departureAt: new Date(Date.now() + 3 * 3_600_000),
+        vehicleType: 'CAR',
+        seats: 1,
+        distanceKm: 12,
+        minPriceMad: 20,
+        priceMad: 200,
+        status: 'OPEN',
+      },
+    });
+    openRequestId = open.id;
   });
 
   afterAll(async () => {
     await prisma.walletEntry.deleteMany({ where: { driverId: { in: createdUsers } } });
+    await prisma.rideRequest.updateMany({ where: { clientId: { in: createdUsers } }, data: { acceptedOfferId: null } });
+    await prisma.rideRequest.deleteMany({ where: { clientId: { in: createdUsers } } });
     await prisma.user.deleteMany({ where: { id: { in: createdUsers } } });
     await app.close();
   });
@@ -91,5 +123,28 @@ describe('Solde prépayé du conducteur (e2e)', () => {
       });
       expect(profile.balanceCentimes).toBe(sum._sum.amountCentimes ?? 0);
     }
+  });
+
+  const offer = (priceMad: number) =>
+    request(app.getHttpServer()).post(`/requests/${openRequestId}/offers`).set(auth(d4)).send({ priceMad });
+
+  it('bloque l’offre si le solde ne couvre pas la commission', async () => {
+    const res = await offer(200).expect(403);
+    expect(res.body.code).toBe('INSUFFICIENT_BALANCE');
+    expect(res.body.message).toContain('20,00 MAD');
+  });
+
+  it('accepte quand le solde couvre exactement la commission', async () => {
+    await topUp(d4, 20, randomUUID()).expect(200);
+    await offer(200).expect(201);
+    await offer(201).expect(403);
+  });
+
+  it('ne recontrôle pas le solde quand le client accepte', async () => {
+    const offerRow = await prisma.offer.findFirstOrThrow({ where: { requestId: openRequestId, driverId: d4.user.id } });
+    await prisma.$transaction((tx) =>
+      app.get(WalletService).apply(tx, d4.user.id, { kind: 'ADMIN_DEBIT', amountCentimes: -2000, note: 'Test' }),
+    );
+    await request(app.getHttpServer()).post(`/offers/${offerRow.id}/accept`).set(auth(client)).expect(204);
   });
 });

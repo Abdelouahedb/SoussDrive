@@ -5,8 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { SocketEvent, type OfferDto } from '@soussdrive/shared';
+import { fromCentimes, requiredBalanceCentimes, SocketEvent, type OfferDto } from '@soussdrive/shared';
 import { offerInclude, toOffer } from '../common/mappers.js';
+import { SettingsService } from '../pricing/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 
@@ -15,6 +16,7 @@ export class OffersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -41,6 +43,17 @@ export class OffersService {
     }
     if (priceMad < request.priceMad) {
       throw new BadRequestException(`Vous pouvez accepter ${request.priceMad} MAD ou proposer plus, pas moins.`);
+    }
+
+    // La commission est prélevée sur le solde à la confirmation : le solde doit déjà la couvrir à ce prix.
+    const required = requiredBalanceCentimes(priceMad, (await this.settings.get()).commissionRate);
+    if (profile.balanceCentimes < required) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        code: 'INSUFFICIENT_BALANCE',
+        message: `Solde insuffisant : il faut au moins ${fromCentimes(required).toFixed(2).replace('.', ',')} MAD pour cette course. Rechargez votre solde.`,
+      });
     }
 
     const existing = await this.prisma.offer.findUnique({
