@@ -1,4 +1,12 @@
-import { cosineSimilarity, pickFace, SFACE_TEMPLATE, similarityTransform, type DetectedFace, type Point } from './face-geometry.js';
+import {
+  cosineSimilarity,
+  mergeFaces,
+  pickFace,
+  SFACE_TEMPLATE,
+  similarityTransform,
+  type DetectedFace,
+  type Point,
+} from './face-geometry.js';
 
 function expectMatrix(actual: readonly number[], expected: readonly number[]) {
   expect(actual).toHaveLength(6);
@@ -55,5 +63,25 @@ describe('pickFace', () => {
   it('garde le plus grand visage du recto, même passé en second', () => {
     const big = face(50, 50, 200, 0);
     expect(pickFace([face(40, 40), big], 'license')).toBe(big);
+  });
+});
+
+describe('mergeFaces', () => {
+  it('ne garde qu’une fois un visage vu aux deux tailles, tel que la première liste le donne', () => {
+    const seenAt640 = face(100, 120, 50, 40);
+    const seenAt320 = face(104, 118, 48, 42);
+    expect(mergeFaces([seenAt640], [seenAt320])).toEqual([seenAt640]);
+  });
+
+  it('ajoute les visages que la première liste n’a pas vus', () => {
+    const near = face(100, 120, 50, 40);
+    const closeUp = face(600, 700, 200, 300);
+    expect(mergeFaces([near], [closeUp])).toEqual([near, closeUp]);
+  });
+
+  it('garde un petit visage posé sur un grand : ils se recouvrent à peine', () => {
+    const big = face(400, 400);
+    const small = face(50, 50, 300, 300);
+    expect(mergeFaces([big], [small])).toEqual([big, small]);
   });
 });

@@ -34,6 +34,8 @@ export const SELFIE_MIN_SCORE = 0.8;
 export const LICENSE_MIN_SCORE = 0.6;
 /** Sur le selfie, un deuxième visage qui atteint cette part de la surface du plus grand le rend invalide. */
 export const SECOND_FACE_RATIO = 0.5;
+/** Deux boîtes qui se recouvrent au moins à ce point (surface commune sur surface réunie) sont le même visage. */
+const SAME_FACE_OVERLAP = 0.5;
 
 /**
  * Similitude (rotation, échelle uniforme et translation) qui envoie au mieux `src` sur `dst`
@@ -103,4 +105,21 @@ export function pickFace(faces: readonly DetectedFace[], kind: 'selfie' | 'licen
   const [largest, second] = [...faces].sort((p, q) => q.w * q.h - p.w * p.h);
   if (kind === 'selfie' && second && second.w * second.h >= SECOND_FACE_RATIO * largest.w * largest.h) return 'MULTIPLE';
   return largest;
+}
+
+/**
+ * Réunit les visages trouvés sur deux copies de l'image, de tailles différentes.
+ * Un visage vu sur les deux n'est gardé qu'une fois, tel que la première liste le donne.
+ */
+export function mergeFaces(first: readonly DetectedFace[], second: readonly DetectedFace[]): DetectedFace[] {
+  return [...first, ...second.filter((face) => first.every((seen) => overlap(seen, face) < SAME_FACE_OVERLAP))];
+}
+
+/** Surface commune de deux boîtes, divisée par la surface qu'elles couvrent ensemble. */
+function overlap(a: DetectedFace, b: DetectedFace): number {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (w <= 0 || h <= 0) return 0;
+  const common = w * h;
+  return common / (a.w * a.h + b.w * b.h - common);
 }
