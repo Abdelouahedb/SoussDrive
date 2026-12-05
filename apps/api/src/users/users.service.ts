@@ -2,13 +2,10 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { DriverEarningsDto, MeDto, PublicUserDto } from '@soussdrive/shared';
 import type { z } from 'zod';
 import type { updateProfileSchema } from '@soussdrive/shared';
-import { unlink } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Prisma } from '../generated/prisma/client.js';
 import { publicUserSelect, toMe, toPublicUser } from '../common/mappers.js';
 import { EmailVerificationService } from '../email/email-verification.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { UPLOAD_ROOT } from './uploads.js';
 
 @Injectable()
 export class UsersService {
@@ -66,21 +63,6 @@ export class UsersService {
 
   async verifyEmail(id: string, code: string): Promise<MeDto> {
     await this.emailVerification.verify(id, code);
-    return this.me(id);
-  }
-
-  /** F8 : le conducteur envoie la photo de son permis ; un administrateur la vérifie ensuite. */
-  async submitLicense(id: string, filename: string): Promise<MeDto> {
-    const profile = await this.prisma.driverProfile.findUnique({ where: { userId: id } });
-    if (!profile) {
-      await unlink(join(UPLOAD_ROOT, filename)).catch(() => undefined);
-      throw new BadRequestException('Complétez d’abord votre profil conducteur.');
-    }
-    if (profile.licenseFrontPath) await unlink(join(UPLOAD_ROOT, profile.licenseFrontPath)).catch(() => undefined);
-    await this.prisma.driverProfile.update({
-      where: { userId: id },
-      data: { licenseFrontPath: filename, licenseStatus: 'PENDING' },
-    });
     return this.me(id);
   }
 

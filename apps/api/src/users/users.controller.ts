@@ -1,24 +1,13 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Param,
-  Patch,
-  Post,
-  UploadedFile,
-  UseInterceptors,
-} from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { pushTokenSchema, updateProfileSchema, verifyEmailSchema } from '@soussdrive/shared';
 import type { z } from 'zod';
 import { CurrentUser, Roles, type AuthUser } from '../common/auth.decorators.js';
 import { uuidParam } from '../common/params.js';
+import { LICENSE_FIELDS, licenseUploadOptions, type LicenseFiles } from '../license/license-uploads.js';
+import { LicenseService } from '../license/license.service.js';
 import { PushService } from '../push/push.service.js';
-import { licenseUploadOptions } from './uploads.js';
 import { UsersService } from './users.service.js';
 
 @Controller('users')
@@ -26,6 +15,7 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly push: PushService,
+    private readonly license: LicenseService,
   ) {}
 
   /** L'app enregistre le jeton de notification de l'appareil après la connexion. */
@@ -67,12 +57,13 @@ export class UsersController {
     return this.users.verifyEmail(user.id, body.code);
   }
 
+  /** F8 : recto et verso du permis plus un selfie. Limité, car chaque envoi lance l'analyse des visages. */
   @Roles('DRIVER')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('me/license')
-  @UseInterceptors(FileInterceptor('photo', licenseUploadOptions))
-  uploadLicense(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
-    if (!file) throw new BadRequestException('Ajoutez la photo de votre permis.');
-    return this.users.submitLicense(user.id, file.filename);
+  @UseInterceptors(FileFieldsInterceptor(LICENSE_FIELDS, licenseUploadOptions))
+  submitLicense(@CurrentUser() user: AuthUser, @UploadedFiles() files?: LicenseFiles) {
+    return this.license.submit(user.id, files ?? {});
   }
 
   @Roles('DRIVER')

@@ -1,5 +1,6 @@
 import type {
   CommissionStatus,
+  LicenseRejectReason,
   LicenseStatus,
   OfferStatus,
   RequestStatus,
@@ -35,6 +36,8 @@ export interface MeDto extends PublicUserDto {
   email: string | null;
   isActive: boolean;
   createdAt: string;
+  /** Motif du dernier refus du permis, visible seulement par le conducteur ; null sinon. */
+  licenseRejectReason: LicenseRejectReason | null;
 }
 
 export interface AuthResponse {

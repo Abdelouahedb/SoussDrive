@@ -44,6 +44,7 @@ export function toMe(u: MeRow): MeDto {
     email: u.email,
     isActive: u.isActive,
     createdAt: u.createdAt.toISOString(),
+    licenseRejectReason: u.driverProfile?.licenseRejectReason ?? null,
   };
 }
 
