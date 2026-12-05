@@ -1,5 +1,5 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import type { MeDto } from '@soussdrive/shared';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { LicensePhoto, MeDto, ReviewLicenseInput } from '@soussdrive/shared';
 import { readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toMe } from '../common/mappers.js';
@@ -39,6 +39,33 @@ export class LicenseService {
     await removeFiles(previous.map((name) => join(UPLOAD_ROOT, name)));
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { driverProfile: true } });
     return toMe(user);
+  }
+
+  /**
+   * Décision de l'admin, possible seulement sur un dossier en attente : la condition sur le statut
+   * départage deux décisions simultanées. Les photos restent jusqu'au prochain envoi.
+   */
+  async review(userId: string, input: ReviewLicenseInput): Promise<void> {
+    const { count } = await this.prisma.driverProfile.updateMany({
+      where: { userId, licenseStatus: 'PENDING' },
+      data: {
+        licenseStatus: input.decision,
+        licenseRejectReason: input.decision === 'REJECTED' ? input.reason : null,
+      },
+    });
+    if (count > 0) return;
+    if (!(await this.prisma.driverProfile.count({ where: { userId } }))) {
+      throw new NotFoundException('Ce conducteur n’existe pas.');
+    }
+    throw conflict('LICENSE_NOT_PENDING', 'Ce dossier n’est plus en attente de vérification.');
+  }
+
+  /** Chemin d'une photo du dossier, pour la route réservée à l'admin. */
+  async photoPath(userId: string, photo: LicensePhoto): Promise<string> {
+    const p = await this.prisma.driverProfile.findUnique({ where: { userId } });
+    const name = p && { front: p.licenseFrontPath, back: p.licenseBackPath, selfie: p.selfiePath }[photo];
+    if (!name) throw new NotFoundException('Aucune photo pour ce conducteur.');
+    return join(UPLOAD_ROOT, name);
   }
 
   /** Enregistre le dossier et renvoie les noms des anciennes photos. En cas d'erreur, les photos reçues sont supprimées. */

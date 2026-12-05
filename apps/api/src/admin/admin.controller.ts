@@ -4,8 +4,11 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentUser, Roles, type AuthUser } from '../common/auth.decorators.js';
 import { uuidParam } from '../common/params.js';
+import { LicenseService } from '../license/license.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { AdminService } from './admin.service.js';
+
+const licensePhotoParam = { schema: z.enum(['front', 'back', 'selfie'], 'Photo inconnue : front, back ou selfie.') };
 
 const usersQuery = z.object({
   role: z.enum(['CLIENT', 'DRIVER', 'ADMIN']).optional(),
@@ -22,6 +25,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly wallets: WalletService,
+    private readonly license: LicenseService,
   ) {}
 
   @Get('stats')
@@ -43,19 +47,24 @@ export class AdminController {
     return this.admin.setActive(id, body.isActive);
   }
 
+  /** Valider, ou refuser avec un motif que le conducteur verra. */
   @Post('users/:id/license')
   @HttpCode(204)
   reviewLicense(
     @Param('id', uuidParam) id: string,
     @Body({ schema: reviewLicenseSchema }) body: z.output<typeof reviewLicenseSchema>,
   ) {
-    return this.admin.reviewLicense(id, body.decision);
+    return this.license.review(id, body);
   }
 
-  /** Photo du permis : servie uniquement aux administrateurs, jamais en accès public. */
-  @Get('users/:id/license')
-  async license(@Param('id', uuidParam) id: string, @Res() res: Response) {
-    res.sendFile(await this.admin.licensePath(id));
+  /** Recto, verso ou selfie du dossier : servis uniquement aux administrateurs, jamais en accès public (TS13). */
+  @Get('users/:id/license/:photo')
+  async licensePhoto(
+    @Param('id', uuidParam) id: string,
+    @Param('photo', licensePhotoParam) photo: z.output<typeof licensePhotoParam.schema>,
+    @Res() res: Response,
+  ) {
+    res.sendFile(await this.license.photoPath(id, photo));
   }
 
   @Get('settings')

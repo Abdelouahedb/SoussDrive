@@ -1,11 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { fromCentimes, type AdminStatsDto, AdminUserDto, CommissionDto, PricingSettings, RideRequestDto } from '@soussdrive/shared';
-import { join } from 'node:path';
+import { Injectable } from '@nestjs/common';
+import { fromCentimes, type AdminStatsDto, AdminUserDto, CommissionDto, type LicensePhoto, PricingSettings, RideRequestDto } from '@soussdrive/shared';
 import type { Prisma, Role } from '../generated/prisma/client.js';
 import { requestInclude, toMe, toRequest } from '../common/mappers.js';
 import { SettingsService } from '../pricing/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { UPLOAD_ROOT } from '../users/uploads.js';
 
 /** F7 : gestion simple des utilisateurs, vérification des permis, tarifs et commissions. */
 @Injectable()
@@ -51,10 +49,19 @@ export class AdminService {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
-    return rows.map((u) => ({
-      ...toMe(u),
-      licensePhotoUrl: u.driverProfile?.licenseFrontPath ? `/admin/users/${u.id}/license` : null,
-    }));
+    return rows.map((u) => {
+      const p = u.driverProfile;
+      const url = (photo: LicensePhoto, name: string | null) => (name ? `/admin/users/${u.id}/license/${photo}` : null);
+      return {
+        ...toMe(u),
+        licensePhotos: p
+          ? { front: url('front', p.licenseFrontPath), back: url('back', p.licenseBackPath), selfie: url('selfie', p.selfiePath) }
+          : null,
+        faceCheck: p?.faceCheck ?? null,
+        faceSimilarity: p?.faceSimilarity ?? null,
+        licenseSubmittedAt: p?.licenseSubmittedAt?.toISOString() ?? null,
+      };
+    });
   }
 
   async setActive(id: string, isActive: boolean): Promise<void> {
@@ -63,20 +70,6 @@ export class AdminService {
       // Suspendre un compte invalide aussi ses sessions.
       data: { isActive, tokenVersion: isActive ? undefined : { increment: 1 } },
     });
-  }
-
-  async reviewLicense(id: string, decision: 'APPROVED' | 'REJECTED'): Promise<void> {
-    const { count } = await this.prisma.driverProfile.updateMany({
-      where: { userId: id },
-      data: { licenseStatus: decision },
-    });
-    if (!count) throw new NotFoundException('Ce conducteur n’existe pas.');
-  }
-
-  async licensePath(id: string): Promise<string> {
-    const p = await this.prisma.driverProfile.findUnique({ where: { userId: id } });
-    if (!p?.licenseFrontPath) throw new NotFoundException('Aucune photo de permis pour ce conducteur.');
-    return join(UPLOAD_ROOT, p.licenseFrontPath);
   }
 
   getSettings(): Promise<PricingSettings> {

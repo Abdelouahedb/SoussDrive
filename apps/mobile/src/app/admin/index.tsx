@@ -117,9 +117,9 @@ function LicenseCard({ user }: { user: AdminUserDto }) {
           {user.vehicle ? `, ${user.vehicle.model}, plaque ${user.vehicle.plate}` : ''}
         </T>
       </View>
-      {user.licensePhotoUrl ? (
+      {user.licensePhotos?.front ? (
         <Image
-          source={{ uri: `${API_URL}${user.licensePhotoUrl}`, headers: { Authorization: `Bearer ${session.accessToken}` } }}
+          source={{ uri: `${API_URL}${user.licensePhotos?.front}`, headers: { Authorization: `Bearer ${session.accessToken}` } }}
           style={styles.photo}
           contentFit="contain"
           accessibilityLabel={`Photo du permis de ${user.fullName}`}

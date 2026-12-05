@@ -1,5 +1,6 @@
 import type {
   CommissionStatus,
+  FaceCheck,
   LicenseRejectReason,
   LicenseStatus,
   OfferStatus,
@@ -165,8 +166,16 @@ export interface CommissionDto {
   ride: { origin: string; destination: string; priceMad: number; departureAt: string };
 }
 
+/** Les trois photos du dossier du permis. */
+export type LicensePhoto = 'front' | 'back' | 'selfie';
+
 export interface AdminUserDto extends MeDto {
-  licensePhotoUrl: string | null;
+  /** URL relatives des photos (routes réservées à l'admin), null si la photo manque ; null sans profil conducteur. */
+  licensePhotos: Record<LicensePhoto, string | null> | null;
+  faceCheck: FaceCheck | null;
+  /** Similarité cosinus entre le selfie et le recto, remplie seulement si faceCheck = COMPUTED. */
+  faceSimilarity: number | null;
+  licenseSubmittedAt: string | null;
 }
 
 export interface AdminStatsDto {
