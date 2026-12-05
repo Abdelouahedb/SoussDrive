@@ -11,6 +11,8 @@ coverage/
 apps/api/uploads/*
 !apps/api/uploads/.gitkeep
 apps/api/src/generated/
+# Modèles de vérification du visage, téléchargés par pnpm --filter api models:download
+apps/api/models/
 # Brouillons locaux
 tmp/
 .DS_Store

@@ -16,6 +16,8 @@ export const config = {
   osrmUrl: process.env.OSRM_URL ?? 'https://router.project-osrm.org',
   publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3000}`,
   uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
+  /** Modèles YuNet et SFace de la vérification du visage (pnpm --filter api models:download). */
+  faceModelsDir: process.env.FACE_MODELS_DIR ?? 'models',
   smtp: {
     host: process.env.SMTP_HOST ?? 'localhost',
     port: Number(process.env.SMTP_PORT ?? 1025),
