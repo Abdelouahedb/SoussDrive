@@ -108,9 +108,12 @@ model DriverProfile {
   seats           Int
   licenseStatus   LicenseStatus @default(NONE)
   licensePhotoUrl String?
+  /// Solde prépayé en centimes de MAD (peut être négatif après la reprise des impayés).
+  balanceCentimes Int           @default(0)
   updatedAt       DateTime      @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  walletEntries WalletEntry[]
 
   @@index([licenseStatus])
 }
@@ -260,8 +263,38 @@ model Commission {
   request RideRequest @relation(fields: [requestId], references: [id])
   driver  User        @relation(fields: [driverId], references: [id])
 
+  walletEntry WalletEntry?
+
   @@index([status])
   @@index([driverId])
+}
+
+enum WalletEntryKind {
+  TOPUP
+  COMMISSION
+  ADMIN_CREDIT
+  ADMIN_DEBIT
+  OPENING
+}
+
+/// Mouvement du solde prépayé d'un conducteur (montants en centimes de MAD, signés).
+model WalletEntry {
+  id                   String          @id @default(uuid()) @db.Uuid
+  driverId             String          @db.Uuid
+  kind                 WalletEntryKind
+  amountCentimes       Int
+  balanceAfterCentimes Int
+  commissionId         String?         @unique @db.Uuid
+  idempotencyKey       String?         @unique
+  note                 String?
+  /// Administrateur à l'origine du mouvement (trace seulement, sans relation).
+  adminId              String?         @db.Uuid
+  createdAt            DateTime        @default(now())
+
+  driver     DriverProfile @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  commission Commission?   @relation(fields: [commissionId], references: [id])
+
+  @@index([driverId, createdAt])
 }
 
 /// Paramètres tarifaires (une seule ligne, id = 1), modifiables par l'admin.

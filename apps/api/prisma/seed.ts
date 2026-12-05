@@ -6,6 +6,7 @@
  *   Conducteur  06 00 00 00 10  (Hassan, voiture, permis vérifié)
  *   Conducteur  06 00 00 00 11  (Brahim, moto, permis vérifié)
  *   Conducteur  06 00 00 00 12  (Karim, voiture, permis en attente)
+ * Soldes prépayés de démonstration : Hassan 100 MAD, Brahim 5 MAD, Karim 0 MAD sur une base neuve.
  * Ces comptes ne servent qu'en développement : ne lancez pas ce script en production.
  */
 import 'dotenv/config';
@@ -50,6 +51,31 @@ async function main() {
   ];
   for (const d of drivers) {
     await prisma.driverProfile.upsert({ where: { userId: d.userId }, update: {}, create: d });
+  }
+
+  // Soldes prépayés de démonstration (en centimes), seulement si le conducteur n'a encore aucun mouvement.
+  const topups = [
+    { driverId: hassan.id, centimes: 10_000 },
+    { driverId: brahim.id, centimes: 500 },
+  ];
+  for (const t of topups) {
+    if ((await prisma.walletEntry.count({ where: { driverId: t.driverId } })) > 0) continue;
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.driverProfile.update({
+        where: { userId: t.driverId },
+        data: { balanceCentimes: { increment: t.centimes } },
+        select: { balanceCentimes: true },
+      });
+      await tx.walletEntry.create({
+        data: {
+          driverId: t.driverId,
+          kind: 'TOPUP',
+          amountCentimes: t.centimes,
+          balanceAfterCentimes: updated.balanceCentimes,
+          note: 'Recharge de démonstration',
+        },
+      });
+    });
   }
 
   if ((await prisma.rideRequest.count()) === 0) {
