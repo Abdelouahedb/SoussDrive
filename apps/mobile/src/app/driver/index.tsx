@@ -67,8 +67,8 @@ export default function Feed() {
         <Card style={{ borderColor: colors.saffron, borderWidth: 1.5 }}>
           <T variant="bodyStrong">Votre permis n’est pas encore vérifié</T>
           <T variant="small" color={colors.stone}>
-            Vous pouvez consulter les demandes, mais pas y répondre. Envoyez la photo de votre permis depuis votre
-            profil.
+            Vous pouvez consulter les demandes, mais pas y répondre. Vérifiez votre permis (recto, verso et selfie)
+            depuis votre profil.
           </T>
           <Button label="Aller au profil" kind="ghost" onPress={() => router.navigate('/driver/profile')} />
         </Card>

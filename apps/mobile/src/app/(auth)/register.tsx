@@ -150,8 +150,8 @@ export default function Register() {
             </View>
           ) : null}
           <T variant="small" color={colors.stone}>
-            Après l’inscription, envoyez la photo de votre permis depuis votre profil. Vous pourrez répondre aux
-            demandes une fois le permis vérifié.
+            Après l’inscription, vérifiez votre permis (recto, verso et selfie) depuis votre profil. Vous pourrez
+            répondre aux demandes une fois le permis vérifié.
           </T>
         </View>
       ) : null}

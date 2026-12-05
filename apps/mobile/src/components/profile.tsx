@@ -1,10 +1,7 @@
-import { licenseStatusLabel } from '@soussdrive/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { licenseRejectReasonLabel, licenseStatusLabel } from '@soussdrive/shared';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 import { useEarnings, useReviews, useWallet } from '@/hooks/api-hooks';
-import { api, ApiError } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { formatMad, formatPhone } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
@@ -12,7 +9,7 @@ import { colors, space } from '@/theme/tokens';
 import type { MeDto } from '@soussdrive/shared';
 import { AccountSettings } from './account-settings';
 import { EmailVerificationCard, VerifiedEmailBadge } from './email-verification';
-import { Avatar, Button, Card, ErrorText, Pill, Screen, SectionTitle, Stars, T } from './ui';
+import { Avatar, Button, Card, Pill, Screen, SectionTitle, Stars, T } from './ui';
 import { WalletCard } from './wallet';
 
 const reviewDate = new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -113,40 +110,24 @@ export function ProfileScreen() {
   );
 }
 
+/** Texte sous le véhicule, selon l'état du permis ; le motif du dernier refus vient de l'admin. */
+function licenseHint(user: MeDto): string {
+  switch (user.licenseStatus ?? 'NONE') {
+    case 'PENDING':
+      return 'Votre dossier est en cours de vérification par l’équipe SoussDrive.';
+    case 'REJECTED': {
+      if (!user.licenseRejectReason) return 'Votre vérification a été refusée. Refaites-la avec des photos nettes.';
+      const reason = licenseRejectReasonLabel[user.licenseRejectReason];
+      return `Refusé : ${reason.charAt(0).toLowerCase()}${reason.slice(1)}. Refaites la vérification.`;
+    }
+    default:
+      return 'Vérifiez votre permis (recto, verso et selfie) pour pouvoir répondre aux demandes.';
+  }
+}
+
 function DriverSection({ user }: { user: MeDto }) {
-  const { setUser } = useAuth();
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const status = user.licenseStatus ?? 'NONE';
   const tone = status === 'APPROVED' ? 'argan' : status === 'REJECTED' ? 'danger' : status === 'PENDING' ? 'saffron' : 'neutral';
-
-  const upload = async () => {
-    setError(null);
-    const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    if (pick.canceled || !pick.assets[0]) return;
-    const asset = pick.assets[0];
-    const form = new FormData();
-    if (Platform.OS === 'web') {
-      const blob = await (await fetch(asset.uri)).blob();
-      form.append('photo', blob, asset.fileName ?? 'permis.jpg');
-    } else {
-      form.append('photo', {
-        uri: asset.uri,
-        name: asset.fileName ?? 'permis.jpg',
-        type: asset.mimeType ?? 'image/jpeg',
-      } as unknown as Blob);
-    }
-    setBusy(true);
-    try {
-      setUser(await api<MeDto>('/users/me/license', { form }));
-      await qc.invalidateQueries({ queryKey: ['requests'] });
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'L’envoi a échoué. Réessayez.');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <Card>
@@ -162,24 +143,18 @@ function DriverSection({ user }: { user: MeDto }) {
         </T>
       ) : null}
       {status !== 'APPROVED' ? (
-        <>
-          <T variant="small" color={colors.stone}>
-            {status === 'PENDING'
-              ? 'Votre permis est en cours de vérification par l’équipe SoussDrive. Vous serez visible dès qu’il sera validé.'
-              : status === 'REJECTED'
-                ? 'La photo n’a pas pu être validée. Envoyez une photo nette du recto de votre permis.'
-                : 'Envoyez une photo de votre permis de conduire pour pouvoir répondre aux demandes.'}
-          </T>
-          <Button
-            label={status === 'NONE' ? 'Envoyer mon permis' : 'Envoyer une nouvelle photo'}
-            kind="secondary"
-            icon="camera-outline"
-            onPress={upload}
-            loading={busy}
-          />
-        </>
+        <T variant="small" color={colors.stone}>
+          {licenseHint(user)}
+        </T>
       ) : null}
-      {error ? <ErrorText>{error}</ErrorText> : null}
+      {status === 'NONE' || status === 'REJECTED' ? (
+        <Button
+          label={status === 'NONE' ? 'Vérifier mon permis' : 'Refaire la vérification'}
+          kind="secondary"
+          icon="id-card-outline"
+          onPress={() => router.push('/license')}
+        />
+      ) : null}
     </Card>
   );
 }
