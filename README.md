@@ -55,9 +55,12 @@ pnpm db:up                                   # PostgreSQL (port 5433) + Mailpit 
 Copy-Item apps/api/.env.example apps/api/.env  # puis changez les secrets JWT
 pnpm --filter api exec prisma migrate deploy
 pnpm --filter api db:seed                    # comptes et demandes de démonstration
+pnpm --filter api models:download            # modèles OpenCV de vérification du visage (39 Mo, une seule fois)
 pnpm api                                     # API sur http://localhost:3000
 pnpm mobile                                  # Expo : scannez le QR code avec Expo Go
 ```
+
+Les modèles (YuNet pour trouver les visages, SFace pour les comparer) viennent de huggingface.co/opencv ; le script vérifie leur empreinte SHA-256 et les range dans `apps/api/models/`, ignoré par git. Sans eux, l'API démarre quand même : les conducteurs peuvent envoyer leur permis, mais l'admin voit « Indice non calculé » à la place de l'indice de ressemblance.
 
 Le téléphone et l'ordinateur doivent être sur le même Wi-Fi : l'app trouve l'API toute seule à l'adresse de l'ordinateur, sur le port 3000. Sinon, définissez `EXPO_PUBLIC_API_URL` dans `apps/mobile/.env`.
 
@@ -68,6 +71,7 @@ Pour tester dans un navigateur : `pnpm --filter mobile exec expo start --web`.
 ```powershell
 pnpm install                                 # nouvelles dépendances, package partagé reconstruit, patch Expo
 pnpm --filter api exec prisma migrate deploy # nouvelles migrations de la base
+pnpm --filter api models:download            # modèles de visage manquants (ceux déjà présents ne sont pas retéléchargés)
 pnpm --filter mobile exec expo start -c      # relancer Expo en vidant son cache
 ```
 
@@ -99,7 +103,7 @@ Mot de passe commun : `soussdrive123` (défini dans `apps/api/prisma/seed.ts`, p
 | Client | 06 00 00 00 03 | Youssef |
 | Conducteur | 06 00 00 00 10 | Hassan, voiture, permis vérifié, solde de 100 MAD |
 | Conducteur | 06 00 00 00 11 | Brahim, moto, permis vérifié, solde de 5 MAD |
-| Conducteur | 06 00 00 00 12 | Karim, permis en attente de vérification, solde de 0 MAD |
+| Conducteur | 06 00 00 00 12 | Karim, permis non envoyé, solde de 0 MAD |
 
 Ces soldes valent pour une base neuve. Sur une base existante, la migration transforme les commissions impayées en solde d'ouverture : un conducteur peut donc démarrer avec un solde négatif.
 
@@ -119,9 +123,12 @@ Voiture : gasoil, 6,5 L/100 km. Moto : essence, 3 L/100 km. Coefficient : 1,3. C
 ```powershell
 pnpm --filter @soussdrive/shared test        # règles de prix et validation
 pnpm --filter api test                       # tests unitaires
-pnpm --filter api test:e2e                   # parcours complet et solde prépayé (wallet.e2e-spec.ts), base Docker démarrée
+pnpm --filter api test:e2e                   # parcours complet, solde prépayé (wallet.e2e-spec.ts) et dossier du permis (license.e2e-spec.ts, license-review.e2e-spec.ts), base Docker démarrée
 pnpm --filter mobile typecheck
+pnpm --filter api face:compare <selfie> <recto>  # compare deux de vos photos avec le vrai moteur (modèles téléchargés)
 ```
+
+Les tests unitaires du vrai moteur de visage ne tournent que si les modèles sont téléchargés ; sinon ils sont ignorés. Les tests e2e du permis remplacent le moteur par un faux, pour décider du résultat de chaque comparaison.
 
 Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultanées de la même demande : une seule réussit (risque R3 du cahier des charges). Il vérifie aussi qu'une demande depuis Marrakech ou vers Ouarzazate est refusée.
 
@@ -136,15 +143,16 @@ Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut u
 | BF5 Le conducteur consulte les demandes | `GET /requests/feed`, écran `driver/index.tsx` |
 | BF6 Le conducteur augmente le prix | `offers.service.ts`, écran `request/[id].tsx` |
 | F7 Gestion des utilisateurs | `apps/api/src/admin`, écrans `admin/` |
-| F8 Vérification du permis | envoi de photo, validation manuelle par l'admin |
+| F8 Vérification du permis | recto, verso et selfie ; indice de ressemblance calculé par OpenCV (YuNet + SFace) dans l'API ; décision de l'admin avec motif : `apps/api/src/license`, `apps/api/src/face`, écrans `license.tsx` et `admin/index.tsx` |
 | Cartes | choix du lieu sur la carte ou par adresse (adresse détaillée), itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
 | Région Souss-Massa | recherche limitée à la région, carte bloquée sur la région, point hors région refusé ; le serveur refuse aussi toute demande hors région (`requests.service.ts`, `geo.service.ts`) |
 | Vérification de l'e-mail | code à 6 chiffres (15 min, 5 essais), badge « E-mail vérifié », facultatif : `apps/api/src/email` |
-| BNF2 Sécurité | argon2, JWT, rôles, photos de permis non publiques, limite de tentatives de connexion |
+| BNF2 Sécurité | argon2, JWT, rôles, photos de permis et selfies non publics, empreintes de visage jamais enregistrées, limite de tentatives de connexion |
 | BNF4 Fiabilité | mises à jour conditionnelles en transaction, clé d'idempotence à la publication |
 
 ## Pas encore fait
 
+- Détection du vivant : l'indice compare le selfie au recto, mais rien ne prouve que le selfie montre une personne présente devant la caméra (une photo d'écran passerait). C'est l'admin qui décide.
 - Partage de position en arrière-plan : la position du conducteur n'est envoyée que lorsque l'app est ouverte (l'arrière-plan demande un *development build* et une autorisation supplémentaire).
 - Les serveurs publics OpenStreetMap (tuiles, Nominatim) et OSRM sont faits pour un usage léger. Pour une vraie mise en production, passez par un fournisseur (MapTiler, Stadia…) ou hébergez-les.
 - Paiement en ligne réel : les courses se paient toujours en espèces entre le client et le conducteur. La commission est prélevée sur le solde prépayé du conducteur, rechargé par un paiement simulé (aucun vrai paiement, aucune carte saisie) ; l'admin peut aussi créditer ou débiter un solde, par exemple pour de l'argent reçu à l'agence.
