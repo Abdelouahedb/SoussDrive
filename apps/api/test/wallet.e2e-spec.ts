@@ -1,3 +1,4 @@
+// Budget : POST /wallet/top-ups est limité à 10 appels par minute et par IP ; ce fichier utilise les 10. N'en ajoutez pas.
 import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
@@ -101,7 +102,8 @@ describe('Solde prépayé du conducteur (e2e)', () => {
   });
 
   it('refuse une clé déjà utilisée par un autre conducteur', async () => {
-    await topUp(d2, 100, key).expect(409);
+    const res = await topUp(d2, 100, key).expect(409);
+    expect(res.body.balanceMad).toBeUndefined();
     const wallet = await request(app.getHttpServer()).get('/wallet').set(auth(d2)).expect(200);
     expect(wallet.body.balanceMad).toBe(0);
   });
@@ -150,11 +152,13 @@ describe('Solde prépayé du conducteur (e2e)', () => {
 
   describe('administration des soldes', () => {
     let admin: { accessToken: string };
+    let adminId: string;
     const adjust = (driverId: string, body: object) =>
       request(app.getHttpServer()).post(`/admin/wallets/${driverId}/adjust`).set(auth(admin)).send(body);
 
     beforeAll(async () => {
       const registered = await register('CLIENT', 5);
+      adminId = registered.user.id;
       await prisma.user.update({ where: { id: registered.user.id }, data: { role: 'ADMIN' } });
       // Le rôle est lu dans le JWT : il faut se reconnecter pour qu'il porte ADMIN.
       const login = await request(app.getHttpServer())
@@ -178,10 +182,11 @@ describe('Solde prépayé du conducteur (e2e)', () => {
     });
 
     it('refuse un ajustement pour un conducteur inconnu', async () => {
-      const before = await prisma.walletEntry.count();
+      // Seulement les mouvements de cet admin : d'autres fichiers e2e (et une appli en marche) écrivent dans la même base.
+      const before = await prisma.walletEntry.count({ where: { adminId } });
       await adjust(randomUUID(), { amountMad: 10, note: 'Test' }).expect(404);
       await adjust(client.user.id, { amountMad: 10, note: 'Test' }).expect(404);
-      expect(await prisma.walletEntry.count()).toBe(before);
+      expect(await prisma.walletEntry.count({ where: { adminId } })).toBe(before);
     });
 
     it('liste les soldes du plus bas au plus haut', async () => {
@@ -207,5 +212,16 @@ describe('Solde prépayé du conducteur (e2e)', () => {
     it('refuse la liste des soldes à un conducteur', async () => {
       await request(app.getHttpServer()).get('/admin/wallets').set(auth(d1)).expect(403);
     });
+  });
+
+  it('garde, pour chaque conducteur du fichier, un solde égal à la somme de ses mouvements', async () => {
+    for (const driver of [d1, d2, d4]) {
+      const profile = await prisma.driverProfile.findUniqueOrThrow({ where: { userId: driver.user.id } });
+      const sum = await prisma.walletEntry.aggregate({
+        where: { driverId: driver.user.id },
+        _sum: { amountCentimes: true },
+      });
+      expect(profile.balanceCentimes).toBe(sum._sum.amountCentimes ?? 0);
+    }
   });
 });

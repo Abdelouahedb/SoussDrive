@@ -241,7 +241,8 @@ function DriverActions({ r }: { r: RideRequestDto }) {
   const verified = user?.licenseStatus === 'APPROVED';
   /** Prix en cours de saisie ; tant qu'il n'est pas modifié, on montre l'offre existante ou le prix du client. */
   const [draft, setPrice] = useState<number | null>(null);
-  const price = Math.max(draft ?? myOffer?.priceMad ?? r.priceMad, r.priceMad);
+  const liveOfferPrice = myOffer && (myOffer.status === 'PENDING' || myOffer.status === 'DECLINED') ? myOffer.priceMad : r.priceMad;
+  const price = Math.max(draft ?? liveOfferPrice, r.priceMad);
   const [composing, setComposing] = useState(false);
   const settings = usePricingSettings();
 
@@ -339,7 +340,7 @@ function DriverActions({ r }: { r: RideRequestDto }) {
           )}
           <ActionError error={submit.error ?? withdraw.error ?? dismiss.error} />
           {submit.error instanceof ApiError && submit.error.code === 'INSUFFICIENT_BALANCE' ? (
-            <Button label="Recharger" icon="add-circle-outline" onPress={() => router.push('/wallet/top-up')} />
+            <Button label="Recharger" icon="add-circle-outline" onPress={() => { submit.reset(); router.push('/wallet/top-up'); }} />
           ) : null}
         </Card>
       ) : null}

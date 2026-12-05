@@ -105,32 +105,35 @@ export default function AdminSettings() {
       ) : null}
       <Button label="Enregistrer les tarifs" onPress={save} loading={busy} />
 
+      {wallets.data?.length ? (
+        <>
+          <SectionTitle>Soldes des conducteurs</SectionTitle>
+          <Card style={{ gap: space.xs }}>
+            {wallets.data.map((w) => (
+              <Pressable
+                key={w.driver.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Solde de ${w.driver.fullName}`}
+                onPress={() => router.push({ pathname: '/driver-wallet/[id]', params: { id: w.driver.id } })}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, minHeight: 44 }}
+              >
+                <T variant="small" style={{ flexShrink: 1 }}>
+                  {w.driver.fullName}
+                </T>
+                <T variant="smallStrong" color={w.balanceMad < 0 ? colors.pomegranate : colors.ink}>
+                  {formatMad(w.balanceMad)}
+                </T>
+              </Pressable>
+            ))}
+          </Card>
+        </>
+      ) : null}
+
       <SectionTitle>Commissions</SectionTitle>
       {commissions.data?.length === 0 ? (
         <T variant="small" color={colors.stone}>
           Les commissions apparaissent ici à chaque course confirmée.
         </T>
-      ) : null}
-      {wallets.data?.length ? (
-        <Card style={{ gap: space.xs }}>
-          <T variant="smallStrong">Soldes des conducteurs</T>
-          {wallets.data.map((w) => (
-            <Pressable
-              key={w.driver.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Solde de ${w.driver.fullName}`}
-              onPress={() => router.push({ pathname: '/driver-wallet/[id]', params: { id: w.driver.id } })}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, minHeight: 44 }}
-            >
-              <T variant="small" style={{ flexShrink: 1 }}>
-                {w.driver.fullName}
-              </T>
-              <T variant="smallStrong" color={w.balanceMad < 0 ? colors.pomegranate : colors.ink}>
-                {formatMad(w.balanceMad)}
-              </T>
-            </Pressable>
-          ))}
-        </Card>
       ) : null}
       {commissions.data?.map((c) => (
         <Card key={c.id}>

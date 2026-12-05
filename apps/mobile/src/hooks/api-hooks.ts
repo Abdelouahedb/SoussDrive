@@ -142,7 +142,7 @@ export const useAdminCommissions = () =>
   useQuery({ queryKey: ['admin', 'commissions'], queryFn: () => api<CommissionDto[]>('/admin/commissions') });
 
 export const useWallet = (enabled = true) =>
-  useQuery({ queryKey: ['wallet'], queryFn: () => api<WalletDto>('/wallet'), enabled });
+  useQuery({ queryKey: ['wallet'], queryFn: () => api<WalletDto>('/wallet'), enabled, refetchInterval: POLL });
 
 export function useTopUp() {
   const qc = useQueryClient();

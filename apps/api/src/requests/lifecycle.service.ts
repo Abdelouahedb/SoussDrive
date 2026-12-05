@@ -125,8 +125,8 @@ export class LifecycleService {
       return { driverId, balanceCentimes };
     });
     if (!debit) return false;
-    await this.notify(id);
     this.realtime.toUsers([debit.driverId], SocketEvent.WALLET_UPDATED, { balanceMad: fromCentimes(debit.balanceCentimes) });
+    await this.notify(id);
     return true;
   }
 

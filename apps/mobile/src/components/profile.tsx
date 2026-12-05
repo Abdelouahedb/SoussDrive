@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { useEarnings, useReviews } from '@/hooks/api-hooks';
+import { useEarnings, useReviews, useWallet } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { formatMad, formatPhone } from '@/lib/format';
@@ -28,14 +28,16 @@ export function ProfileScreen() {
   const isDriver = user?.role === 'DRIVER';
   const earnings = useEarnings(isDriver);
   const reviews = useReviews(user?.id);
+  const wallet = useWallet(isDriver);
   if (!user) return null;
 
   return (
     <Screen
-      refreshing={earnings.isRefetching || reviews.isRefetching}
+      refreshing={earnings.isRefetching || reviews.isRefetching || wallet.isRefetching}
       onRefresh={() => {
         void earnings.refetch();
         void reviews.refetch();
+        if (isDriver) void wallet.refetch();
       }}
     >
       <View style={styles.header}>

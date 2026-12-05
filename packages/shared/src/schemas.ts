@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_SEATS } from './pricing.js';
 import { ADJUST_MAX_MAD, TOPUP_MAX_MAD, TOPUP_MIN_MAD } from './rules.js';
+import { toCentimes } from './wallet.js';
 
 /** Numéro marocain : 06…, 07…, 05… ou +212…, normalisé en +212XXXXXXXXX. */
 export const phoneSchema = z
@@ -228,7 +229,7 @@ export type TopUpInput = z.input<typeof topUpSchema>;
 export const adjustWalletSchema = z.object({
   amountMad: z
     .number()
-    .refine((v) => v !== 0, 'Indiquez un montant différent de zéro.')
+    .refine((v) => toCentimes(v) !== 0, 'Indiquez un montant différent de zéro.')
     .refine((v) => Math.abs(v) <= ADJUST_MAX_MAD, 'Le montant ne peut pas dépasser 5 000 MAD.')
     // Tolère l'erreur de virgule flottante : 10.55 * 100 = 1055.0000000000002.
     .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Deux chiffres après la virgule au maximum.'),

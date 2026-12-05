@@ -71,6 +71,8 @@ pnpm --filter api exec prisma migrate deploy # nouvelles migrations de la base
 pnpm --filter mobile exec expo start -c      # relancer Expo en vidant son cache
 ```
 
+Relancer le seed (`pnpm --filter api db:seed`) est sans danger : il ne recrée que ce qui manque et ne modifie jamais un solde existant ; il ne crédite les 100 MAD de Hassan et les 5 MAD de Brahim que si le conducteur n'a encore aucun mouvement.
+
 Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-les dans votre `apps/api/.env`.
 
 ### E-mails en développement
@@ -95,9 +97,11 @@ Mot de passe commun : `soussdrive123` (défini dans `apps/api/prisma/seed.ts`, p
 | Admin | 06 00 00 00 01 | |
 | Client | 06 00 00 00 02 | Salma |
 | Client | 06 00 00 00 03 | Youssef |
-| Conducteur | 06 00 00 00 10 | Hassan, voiture, permis vérifié |
-| Conducteur | 06 00 00 00 11 | Brahim, moto, permis vérifié |
-| Conducteur | 06 00 00 00 12 | Karim, permis en attente de vérification |
+| Conducteur | 06 00 00 00 10 | Hassan, voiture, permis vérifié, solde de 100 MAD |
+| Conducteur | 06 00 00 00 11 | Brahim, moto, permis vérifié, solde de 5 MAD |
+| Conducteur | 06 00 00 00 12 | Karim, permis en attente de vérification, solde de 0 MAD |
+
+Ces soldes valent pour une base neuve. Sur une base existante, la migration transforme les commissions impayées en solde d'ouverture : un conducteur peut donc démarrer avec un solde négatif.
 
 ## Prix minimum
 
@@ -115,7 +119,7 @@ Voiture : gasoil, 6,5 L/100 km. Moto : essence, 3 L/100 km. Coefficient : 1,3. C
 ```powershell
 pnpm --filter @soussdrive/shared test        # règles de prix et validation
 pnpm --filter api test                       # tests unitaires
-pnpm --filter api test:e2e                   # parcours complet (base Docker démarrée)
+pnpm --filter api test:e2e                   # parcours complet et solde prépayé (wallet.e2e-spec.ts), base Docker démarrée
 pnpm --filter mobile typecheck
 ```
 

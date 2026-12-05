@@ -30,4 +30,8 @@ describe('solde prépayé', () => {
     expect(adjustWalletSchema.safeParse({ amountMad: 10.55, note: 'Correction' }).success).toBe(true);
     expect(adjustWalletSchema.safeParse({ amountMad: 10, note: 'ab' }).success).toBe(false);
   });
+  it('refuse un montant non nul qui vaut zéro centime', () => {
+    expect(adjustWalletSchema.safeParse({ amountMad: 1e-9, note: 'Correction' }).success).toBe(false);
+    expect(adjustWalletSchema.safeParse({ amountMad: -1e-9, note: 'Correction' }).success).toBe(false);
+  });
 });

@@ -30,6 +30,10 @@ export default function TopUp() {
 
   const proceed = () => {
     const amount = choice === 'other' ? Number(custom.trim().replace(',', '.')) : choice;
+    if (!Number.isFinite(amount)) {
+      setAmountError('Entrez un montant en dirhams.');
+      return;
+    }
     const parsed = topUpSchema.safeParse({ amountMad: amount, idempotencyKey });
     if (!parsed.success) {
       setAmountError(parsed.error.issues.find((i) => i.path[0] === 'amountMad')?.message ?? 'Montant invalide.');

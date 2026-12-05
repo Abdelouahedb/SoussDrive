@@ -13,6 +13,14 @@ export function formatDeparture(iso: string | Date): string {
   return `${day} à ${timeFmt.format(d)}`;
 }
 
+const shortMonths = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/** « 4 déc. à 09:15 » : jour sans zéro initial, mois abrégé en français (sans Intl). */
+export function formatShortDate(iso: string | Date): string {
+  const d = new Date(iso);
+  return `${d.getDate()} ${shortMonths[d.getMonth()]} à ${timeFmt.format(d)}`;
+}
+
 export function formatTime(iso: string | Date): string {
   return timeFmt.format(new Date(iso));
 }

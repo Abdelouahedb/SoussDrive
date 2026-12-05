@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { RequestCard } from '@/components/ride';
 import { Button, Card, EmptyState, ErrorText, Field, Loading, Screen, Segmented, T } from '@/components/ui';
 import { BalanceBanner } from '@/components/wallet';
-import { useFeed } from '@/hooks/api-hooks';
+import { useFeed, useWallet } from '@/hooks/api-hooks';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
@@ -38,6 +38,7 @@ export default function Feed() {
     lng: loc.coords?.lng,
     sort: loc.coords ? sort : 'departure',
   });
+  const wallet = useWallet();
   const verified = user?.licenseStatus === 'APPROVED';
   const vehicle = user?.vehicle;
 
@@ -47,6 +48,7 @@ export default function Feed() {
       onRefresh={() => {
         void locate();
         void refetch();
+        void wallet.refetch();
       }}
     >
       <View style={{ gap: space.xs }}>

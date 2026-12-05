@@ -3,7 +3,7 @@ import type { WalletEntryDto } from '@soussdrive/shared';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useWallet } from '@/hooks/api-hooks';
-import { formatDeparture, formatMad } from '@/lib/format';
+import { formatMad, formatShortDate } from '@/lib/format';
 import { colors, space } from '@/theme/tokens';
 import { Button, Card, T } from './ui';
 
@@ -29,7 +29,7 @@ export function WalletEntryRow({ entry }: { entry: WalletEntryDto }) {
           {entryLabel(entry)}
         </T>
         <T variant="caption" color={colors.stone}>
-          {formatDeparture(entry.createdAt)}
+          {formatShortDate(entry.createdAt)}
         </T>
       </View>
       <T variant="bodyStrong" color={credit ? colors.argan : colors.ink}>

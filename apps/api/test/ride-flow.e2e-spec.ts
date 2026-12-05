@@ -261,6 +261,10 @@ describe('Parcours d’une course (e2e)', () => {
     expect(w.body.balanceMad).toBeCloseTo(100 - commission!.amountMad, 2);
     expect(w.body.entries[0]).toMatchObject({ kind: 'COMMISSION', ride: { requestId: id } });
     expect(commission!.status).toBe('PAID');
+    // Invariant : le solde du conducteur est la somme de ses mouvements (lui seul : les autres fichiers tournent en parallèle).
+    const winnerProfile = await prisma.driverProfile.findUniqueOrThrow({ where: { userId: winner.user.id } });
+    const winnerSum = await prisma.walletEntry.aggregate({ where: { driverId: winner.user.id }, _sum: { amountCentimes: true } });
+    expect(winnerProfile.balanceCentimes).toBe(winnerSum._sum.amountCentimes ?? 0);
     const l = await http().get('/wallet').set(auth(loser)).expect(200);
     expect(l.body.balanceMad).toBe(100);
   });
@@ -295,7 +299,7 @@ describe('Parcours d’une course (e2e)', () => {
 
     const lifecycle = app.get(LifecycleService);
     const results = await Promise.all([lifecycle.close(completed.id), lifecycle.close(completed.id)]);
-    expect([...results].sort()).toEqual([false, true]);
+    expect([...results].sort((a, b) => Number(a) - Number(b))).toEqual([false, true]);
 
     const commission = await prisma.commission.findUniqueOrThrow({ where: { requestId: completed.id } });
     expect(await prisma.walletEntry.count({ where: { commissionId: commission.id } })).toBe(1);
