@@ -2,7 +2,7 @@
 
 Application mobile de covoiturage pour la région Souss-Massa (projet ENSIASD Taroudant). Elle ne fonctionne que dans cette région : recherche de lieux, carte et publication des demandes y sont limitées.
 
-Le passager publie son trajet et **fixe son prix**. Ce prix ne peut pas descendre sous un **minimum calculé à partir du prix du carburant**, pour que le conducteur gagne toujours quelque chose. Les conducteurs consultent les demandes, puis acceptent le prix, proposent plus ou refusent. Le client choisit une offre. Ensuite, les deux peuvent s'appeler ou s'écrire. Le conducteur démarre puis termine la course, le client confirme l'arrivée, chacun note l'autre et SoussDrive prélève une commission.
+Le passager publie son trajet et **fixe son prix**. Ce prix ne peut pas descendre sous un **minimum calculé à partir du prix du carburant**, pour que le conducteur gagne toujours quelque chose. Les conducteurs consultent les demandes, puis acceptent le prix, proposent plus ou refusent. Le client choisit une offre. Ensuite, les deux peuvent s'appeler ou s'écrire. Le conducteur démarre puis termine la course, le client confirme l'arrivée, chacun note l'autre. La course se paie en espèces ; la commission de SoussDrive est prélevée automatiquement sur le **solde prépayé** du conducteur, qu'il recharge par un paiement simulé (mode démo, aucun argent n'est débité).
 
 ## Parcours d'une course
 
@@ -143,4 +143,4 @@ Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut u
 
 - Partage de position en arrière-plan : la position du conducteur n'est envoyée que lorsque l'app est ouverte (l'arrière-plan demande un *development build* et une autorisation supplémentaire).
 - Les serveurs publics OpenStreetMap (tuiles, Nominatim) et OSRM sont faits pour un usage léger. Pour une vraie mise en production, passez par un fournisseur (MapTiler, Stadia…) ou hébergez-les.
-- Paiement en ligne : les courses se paient en espèces, la commission est suivie par l'admin.
+- Paiement en ligne réel : les courses se paient toujours en espèces entre le client et le conducteur. La commission est prélevée sur le solde prépayé du conducteur, rechargé par un paiement simulé (aucun vrai paiement, aucune carte saisie) ; l'admin peut aussi créditer ou débiter un solde, par exemple pour de l'argent reçu à l'agence.
