@@ -2,14 +2,12 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import {
   fromCentimes,
   LOW_BALANCE_MAD,
-  SocketEvent,
   toCentimes,
   WalletEntryKind,
   type TopUpInput,
   type WalletDto,
 } from '@soussdrive/shared';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
-import { RealtimeService } from '../realtime/realtime.service.js';
 
 export interface WalletMovement {
   kind: WalletEntryKind;
@@ -27,10 +25,7 @@ const TOPUP_NOTE = 'Paiement simulé (démo)';
 /** Seul point d'écriture du solde prépayé : chaque variation du solde crée une ligne de mouvement. */
 @Injectable()
 export class WalletService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly realtime: RealtimeService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /** Incrémente le solde de façon atomique et enregistre le mouvement. À appeler dans une transaction. */
   async apply(tx: Tx, driverId: string, entry: WalletMovement): Promise<number> {
@@ -111,7 +106,6 @@ export class WalletService {
       if (existing.driverId !== driverId) throw new ConflictException('Cette recharge a déjà été utilisée.');
       return this.view(driverId);
     }
-    this.realtime.toUsers([driverId], SocketEvent.WALLET_UPDATED, {});
     return this.view(driverId);
   }
 }
