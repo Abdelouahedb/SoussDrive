@@ -5,7 +5,7 @@
  *   Client      06 00 00 00 03  (Youssef)
  *   Conducteur  06 00 00 00 10  (Hassan, voiture, permis vérifié)
  *   Conducteur  06 00 00 00 11  (Brahim, moto, permis vérifié)
- *   Conducteur  06 00 00 00 12  (Karim, voiture, permis en attente)
+ *   Conducteur  06 00 00 00 12  (Karim, voiture, permis non envoyé)
  * Soldes prépayés de démonstration : Hassan 100 MAD, Brahim 5 MAD, Karim 0 MAD sur une base neuve.
  * Ces comptes ne servent qu'en développement : ne lancez pas ce script en production.
  */
@@ -47,7 +47,7 @@ async function main() {
   const drivers = [
     { userId: hassan.id, vehicleType: 'CAR' as const, vehicleModel: 'Dacia Logan', plate: '12345-A-40', seats: 4, licenseStatus: 'APPROVED' as const },
     { userId: brahim.id, vehicleType: 'MOTO' as const, vehicleModel: 'Yamaha Crypton', plate: '6789-B-40', seats: 1, licenseStatus: 'APPROVED' as const },
-    { userId: karim.id, vehicleType: 'CAR' as const, vehicleModel: 'Renault Clio', plate: '24680-D-40', seats: 4, licenseStatus: 'PENDING' as const },
+    { userId: karim.id, vehicleType: 'CAR' as const, vehicleModel: 'Renault Clio', plate: '24680-D-40', seats: 4, licenseStatus: 'NONE' as const },
   ];
   for (const d of drivers) {
     await prisma.driverProfile.upsert({ where: { userId: d.userId }, update: {}, create: d });

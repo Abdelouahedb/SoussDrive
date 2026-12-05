@@ -53,7 +53,7 @@ export class AdminService {
     });
     return rows.map((u) => ({
       ...toMe(u),
-      licensePhotoUrl: u.driverProfile?.licensePhotoUrl ? `/admin/users/${u.id}/license` : null,
+      licensePhotoUrl: u.driverProfile?.licenseFrontPath ? `/admin/users/${u.id}/license` : null,
     }));
   }
 
@@ -75,8 +75,8 @@ export class AdminService {
 
   async licensePath(id: string): Promise<string> {
     const p = await this.prisma.driverProfile.findUnique({ where: { userId: id } });
-    if (!p?.licensePhotoUrl) throw new NotFoundException('Aucune photo de permis pour ce conducteur.');
-    return join(UPLOAD_ROOT, p.licensePhotoUrl);
+    if (!p?.licenseFrontPath) throw new NotFoundException('Aucune photo de permis pour ce conducteur.');
+    return join(UPLOAD_ROOT, p.licenseFrontPath);
   }
 
   getSettings(): Promise<PricingSettings> {

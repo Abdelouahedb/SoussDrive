@@ -31,6 +31,20 @@ enum LicenseStatus {
   REJECTED
 }
 
+/// Résultat de la comparaison du visage du selfie avec celui du recto du permis.
+enum FaceCheck {
+  COMPUTED
+  NO_FACE_ON_LICENSE
+  UNAVAILABLE
+}
+
+/// Motif d'un refus de permis par l'admin, montré au conducteur.
+enum LicenseRejectReason {
+  BLURRY
+  FACE_MISMATCH
+  INVALID_LICENSE
+}
+
 enum RequestStatus {
   OPEN
   MATCHED
@@ -55,25 +69,25 @@ enum CommissionStatus {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  fullName     String
-  phone        String   @unique
-  email        String?  @unique
+  id                 String    @id @default(uuid()) @db.Uuid
+  fullName           String
+  phone              String    @unique
+  email              String?   @unique
   /// Date de confirmation de l'adresse e-mail (null = non vérifiée). Remise à null si l'e-mail change.
   emailVerifiedAt    DateTime?
   /// Empreinte du code à 6 chiffres envoyé par e-mail (jamais le code en clair).
   emailCodeHash      String?
   emailCodeExpiresAt DateTime?
   emailCodeAttempts  Int       @default(0)
-  passwordHash String
-  role         Role
-  isActive     Boolean  @default(true)
+  passwordHash       String
+  role               Role
+  isActive           Boolean   @default(true)
   /// Incrémenté à la déconnexion : invalide les jetons de rafraîchissement existants.
-  tokenVersion Int      @default(0)
-  ratingAvg    Float    @default(0)
-  ratingCount  Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  tokenVersion       Int       @default(0)
+  ratingAvg          Float     @default(0)
+  ratingCount        Int       @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   driverProfile   DriverProfile?
   requests        RideRequest[]  @relation("ClientRequests")
@@ -101,16 +115,26 @@ model PushToken {
 }
 
 model DriverProfile {
-  userId          String        @id @db.Uuid
-  vehicleType     VehicleType
-  vehicleModel    String
-  plate           String
-  seats           Int
-  licenseStatus   LicenseStatus @default(NONE)
-  licensePhotoUrl String?
+  userId              String               @id @db.Uuid
+  vehicleType         VehicleType
+  vehicleModel        String
+  plate               String
+  seats               Int
+  licenseStatus       LicenseStatus        @default(NONE)
+  /// Fichiers du dernier envoi, rangés dans UPLOAD_ROOT sous des noms aléatoires.
+  licenseFrontPath    String?
+  licenseBackPath     String?
+  selfiePath          String?
+  /// Résultat de la comparaison des visages ; null tant qu'aucun envoi complet n'a eu lieu.
+  faceCheck           FaceCheck?
+  /// Similarité cosinus de SFace (entre −1 et 1), remplie seulement si faceCheck = COMPUTED.
+  /// L'empreinte du visage n'est jamais enregistrée.
+  faceSimilarity      Float?
+  licenseRejectReason LicenseRejectReason?
+  licenseSubmittedAt  DateTime?
   /// Solde prépayé en centimes de MAD (peut être négatif après la reprise des impayés).
-  balanceCentimes Int           @default(0)
-  updatedAt       DateTime      @updatedAt
+  balanceCentimes     Int                  @default(0)
+  updatedAt           DateTime             @updatedAt
 
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   walletEntries WalletEntry[]
@@ -119,12 +143,12 @@ model DriverProfile {
 }
 
 model RideRequest {
-  id              String        @id @default(uuid()) @db.Uuid
+  id              String  @id @default(uuid()) @db.Uuid
   /// Clé d'idempotence générée par l'app (US3 : plusieurs clics = une seule demande).
-  clientRequestId String        @unique @db.Uuid
-  clientId        String        @db.Uuid
-  driverId        String?       @db.Uuid
-  acceptedOfferId String?       @unique @db.Uuid
+  clientRequestId String  @unique @db.Uuid
+  clientId        String  @db.Uuid
+  driverId        String? @db.Uuid
+  acceptedOfferId String? @unique @db.Uuid
 
   originLabel String
   originLat   Float

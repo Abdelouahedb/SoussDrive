@@ -76,10 +76,10 @@ export class UsersService {
       await unlink(join(UPLOAD_ROOT, filename)).catch(() => undefined);
       throw new BadRequestException('Complétez d’abord votre profil conducteur.');
     }
-    if (profile.licensePhotoUrl) await unlink(join(UPLOAD_ROOT, profile.licensePhotoUrl)).catch(() => undefined);
+    if (profile.licenseFrontPath) await unlink(join(UPLOAD_ROOT, profile.licenseFrontPath)).catch(() => undefined);
     await this.prisma.driverProfile.update({
       where: { userId: id },
-      data: { licensePhotoUrl: filename, licenseStatus: 'PENDING' },
+      data: { licenseFrontPath: filename, licenseStatus: 'PENDING' },
     });
     return this.me(id);
   }
