@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { Button, Card, ErrorText, Field, Loading, Pill, Screen, SectionTitle, T } from '@/components/ui';
 import { useAdminCommissions } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
-import { formatMad } from '@/lib/format';
+import { formatDeparture, formatMad } from '@/lib/format';
 import { colors, space } from '@/theme/tokens';
 
 const FIELDS: { key: keyof PricingSettings; label: string; hint: string; percent?: boolean }[] = [
@@ -35,6 +35,17 @@ export default function AdminSettings() {
   const qc = useQueryClient();
   const current = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api<PricingSettings>('/admin/settings') });
   const commissions = useAdminCommissions();
+  // Total dû par conducteur : ce que l'admin doit réclamer à chacun.
+  const dueByDriver = Object.values(
+    (commissions.data ?? [])
+      .filter((c) => c.status === 'DUE')
+      .reduce<Record<string, { name: string; total: number; count: number }>>((acc, c) => {
+        const d = (acc[c.driver.id] ??= { name: c.driver.fullName, total: 0, count: 0 });
+        d.total += c.amountMad;
+        d.count += 1;
+        return acc;
+      }, {}),
+  ).sort((a, b) => b.total - a.total);
   /** Valeurs saisies ; null tant que l'admin n'a rien modifié (on affiche alors les valeurs enregistrées). */
   const [edited, setForm] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,13 +128,29 @@ export default function AdminSettings() {
           Les commissions apparaissent ici à chaque course confirmée.
         </T>
       ) : null}
+      {dueByDriver.length ? (
+        <Card style={{ gap: space.xs }}>
+          <T variant="smallStrong">À encaisser par conducteur</T>
+          {dueByDriver.map((d) => (
+            <View key={d.name} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T variant="small">
+                {d.name} ({d.count})
+              </T>
+              <T variant="smallStrong">{formatMad(Math.round(d.total * 100) / 100)}</T>
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {commissions.data?.map((c) => (
         <Card key={c.id} style={{ gap: space.sm }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm }}>
+            <View style={{ flexShrink: 1 }}>
               <T variant="bodyStrong">{formatMad(c.amountMad)}</T>
               <T variant="small" color={colors.stone}>
                 {c.driver.fullName}
+              </T>
+              <T variant="caption" color={colors.stone}>
+                {c.ride.origin} → {c.ride.destination}, {formatDeparture(c.ride.departureAt)}, course à {formatMad(c.ride.priceMad)}
               </T>
             </View>
             <Pill tone={c.status === 'PAID' ? 'argan' : 'saffron'} label={c.status === 'PAID' ? 'Encaissée' : 'À encaisser'} />

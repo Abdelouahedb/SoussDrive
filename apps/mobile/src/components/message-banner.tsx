@@ -61,28 +61,31 @@ function Banner({ message, onClose }: { message: MessageDto; onClose: () => void
       pointerEvents="box-none"
       style={[styles.wrap, { top: insets.top + space.sm, transform: [{ translateY: y }] }]}
     >
-      <Pressable
-        onPress={open}
-        accessibilityRole="button"
-        accessibilityLabel={`Message de ${message.senderName} : ${messagePreview(message.kind, message.body)}. Ouvrir la conversation`}
-        style={({ pressed }) => [styles.card, pressed && { opacity: 0.92 }]}
-      >
-        <Avatar name={message.senderName} size={40} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="smallStrong" color={colors.white} numberOfLines={1}>
-            {message.senderName}
-          </T>
-          <View style={styles.preview}>
-            {icon ? <Ionicons name={icon} size={14} color="#C9D1E3" /> : null}
-            <T variant="small" color="#C9D1E3" numberOfLines={2} style={{ flexShrink: 1 }}>
-              {messagePreview(message.kind, message.body)}
+      {/* Deux boutons côte à côte (et non imbriqués) : ouvrir la conversation, ou fermer. */}
+      <View style={styles.card}>
+        <Pressable
+          onPress={open}
+          accessibilityRole="button"
+          accessibilityLabel={`Message de ${message.senderName} : ${messagePreview(message.kind, message.body)}. Ouvrir la conversation`}
+          style={({ pressed }) => [styles.open, pressed && { opacity: 0.85 }]}
+        >
+          <Avatar name={message.senderName} size={40} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="smallStrong" color={colors.white} numberOfLines={1}>
+              {message.senderName}
             </T>
+            <View style={styles.preview}>
+              {icon ? <Ionicons name={icon} size={14} color="#C9D1E3" /> : null}
+              <T variant="small" color="#C9D1E3" numberOfLines={2} style={{ flexShrink: 1 }}>
+                {messagePreview(message.kind, message.body)}
+              </T>
+            </View>
           </View>
-        </View>
+        </Pressable>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10}>
           <Ionicons name="close" size={20} color="#C9D1E3" />
         </Pressable>
-      </Pressable>
+      </View>
     </Animated.View>
   );
 }
@@ -105,5 +108,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

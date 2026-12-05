@@ -14,7 +14,6 @@ import { formatMad, formatPhone } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
 
 export default function AdminDashboard() {
-  const askSignOut = useAskSignOut();
   const stats = useAdminStats();
   const pending = useAdminUsers({ pendingLicense: true });
   const s = stats.data;
@@ -48,7 +47,6 @@ export default function AdminDashboard() {
       ) : null}
       {pending.data?.map((u) => <LicenseCard key={u.id} user={u} />)}
 
-      <Button label="Se déconnecter" kind="danger" icon="log-out-outline" onPress={askSignOut} />
     </Screen>
   );
 }
@@ -62,7 +60,7 @@ function useAskSignOut() {
   };
 }
 
-/** Icône de déconnexion dans l'en-tête (le libellé complet est en bas de l'écran). */
+/** Icône de déconnexion dans l'en-tête, toujours visible (l'admin n'a pas d'onglet Profil). */
 function SignOutButton() {
   const ask = useAskSignOut();
   return (

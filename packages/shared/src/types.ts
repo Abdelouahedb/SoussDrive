@@ -157,6 +157,8 @@ export interface CommissionDto {
   status: CommissionStatus;
   createdAt: string;
   driver: { id: string; fullName: string; phone: string };
+  /** La course concernée, pour savoir d'où vient la commission. */
+  ride: { origin: string; destination: string; priceMad: number; departureAt: string };
 }
 
 export interface AdminUserDto extends MeDto {

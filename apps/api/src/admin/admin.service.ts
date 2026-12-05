@@ -88,7 +88,10 @@ export class AdminService {
   async commissions(status?: 'DUE' | 'PAID'): Promise<CommissionDto[]> {
     const rows = await this.prisma.commission.findMany({
       where: status ? { status } : {},
-      include: { driver: { select: { id: true, fullName: true, phone: true } } },
+      include: {
+        driver: { select: { id: true, fullName: true, phone: true } },
+        request: { select: { originLabel: true, destLabel: true, priceMad: true, finalPriceMad: true, departureAt: true } },
+      },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
@@ -100,6 +103,12 @@ export class AdminService {
       status: c.status,
       createdAt: c.createdAt.toISOString(),
       driver: c.driver,
+      ride: {
+        origin: c.request.originLabel,
+        destination: c.request.destLabel,
+        priceMad: c.request.finalPriceMad ?? c.request.priceMad,
+        departureAt: c.request.departureAt.toISOString(),
+      },
     }));
   }
 

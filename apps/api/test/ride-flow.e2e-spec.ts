@@ -8,6 +8,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { CHAT_UPLOAD_DIR } from '../src/messages/chat-uploads.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ExpiryService } from '../src/requests/expiry.service.js';
 
 /**
  * Parcours complet de la réunion, contre une vraie base PostgreSQL (docker compose up -d db) :
@@ -202,6 +203,9 @@ describe('Parcours d’une course (e2e)', () => {
 
     // On ne peut pas terminer avant d'avoir démarré, ni confirmer avant la fin.
     await http().post(`/requests/${id}/complete`).set(auth(winner)).expect(409);
+    // Départ dans 2 h : trop tôt pour démarrer (au plus tôt 1 h avant).
+    await http().post(`/requests/${id}/start`).set(auth(winner)).expect(409);
+    await prisma.rideRequest.update({ where: { id }, data: { departureAt: new Date(Date.now() + 30 * 60_000) } });
     await http().post(`/requests/${id}/start`).set(auth(winner)).expect(204);
     await http().post(`/requests/${id}/confirm`).set(auth(client)).expect(409);
     await http().post(`/requests/${id}/complete`).set(auth(winner)).expect(204);
@@ -222,6 +226,46 @@ describe('Parcours d’une course (e2e)', () => {
     expect(commission?.amountMad).toBeCloseTo(winnerPrice * commission!.rate, 2);
     const earnings = await http().get('/users/me/earnings').set(auth(winner)).expect(200);
     expect(earnings.body).toMatchObject({ rides: 1, grossMad: winnerPrice });
+  });
+
+  it('fait expirer les courses périmées et confirme les arrivées oubliées', async () => {
+    const client = await register('CLIENT', 5);
+    const driver = await register('DRIVER', 6, { type: 'CAR', model: 'Dacia Logan', plate: '3-A-40', seats: 4 });
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+    const ride = (status: 'OPEN' | 'MATCHED' | 'COMPLETED', departureAt: Date, extra: object = {}) =>
+      prisma.rideRequest.create({
+        data: {
+          clientRequestId: randomUUID(),
+          clientId: client.user.id,
+          originLabel: 'Agadir',
+          originLat: 30.42,
+          originLng: -9.59,
+          destLabel: 'Inezgane',
+          destLat: 30.35,
+          destLng: -9.54,
+          departureAt,
+          vehicleType: 'CAR',
+          seats: 1,
+          distanceKm: 12,
+          minPriceMad: 20,
+          priceMad: 30,
+          status,
+          ...extra,
+        },
+      });
+    const oldOpen = await ride('OPEN', hoursAgo(2));
+    const recentOpen = await ride('OPEN', hoursAgo(0.5));
+    const oldMatched = await ride('MATCHED', hoursAgo(7), { driverId: driver.user.id });
+    const forgotten = await ride('COMPLETED', hoursAgo(30), { driverId: driver.user.id, completedAt: hoursAgo(25) });
+
+    await app.get(ExpiryService).run();
+
+    const status = async (id: string) => (await prisma.rideRequest.findUniqueOrThrow({ where: { id } })).status;
+    expect(await status(oldOpen.id)).toBe('EXPIRED');
+    expect(await status(recentOpen.id)).toBe('OPEN');
+    expect(await status(oldMatched.id)).toBe('EXPIRED');
+    expect(await status(forgotten.id)).toBe('CONFIRMED');
+    expect(await prisma.commission.findUnique({ where: { requestId: forgotten.id } })).not.toBeNull();
   });
 
   it('refuse les routes protégées sans jeton et les rôles non autorisés', async () => {

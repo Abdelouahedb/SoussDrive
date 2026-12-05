@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeMinPrice, DEFAULT_PRICING, estimateRoadKm, haversineKm, splitFare } from './pricing.js';
 import { createRequestSchema, messagePreview, phoneSchema, pushTokenSchema } from './schemas.js';
 import { SOUSS_PLACES } from './places.js';
+import { canStartRide, expiryCutoffs } from './rules.js';
 
 describe('computeMinPrice', () => {
   it('calcule le coût carburant d’une voiture et applique le coefficient', () => {
@@ -95,5 +96,22 @@ describe('notifications', () => {
     expect(pushTokenSchema.safeParse({ token: 'ExponentPushToken[abc123]' }).success).toBe(true);
     expect(pushTokenSchema.safeParse({ token: 'ExpoPushToken[abc123]', platform: 'ios' }).success).toBe(true);
     expect(pushTokenSchema.safeParse({ token: 'n-importe-quoi' }).success).toBe(false);
+  });
+});
+
+describe('règles de temps', () => {
+  it('autorise le démarrage 1 h avant le départ, pas avant', () => {
+    const departure = new Date('2026-12-06T10:00:00Z');
+    expect(canStartRide(departure, new Date('2026-12-06T08:59:00Z'))).toBe(false);
+    expect(canStartRide(departure, new Date('2026-12-06T09:00:00Z'))).toBe(true);
+    expect(canStartRide(departure, new Date('2026-12-06T12:00:00Z'))).toBe(true);
+  });
+
+  it('calcule les dates limites d’expiration', () => {
+    const now = new Date('2026-12-06T12:00:00Z');
+    const c = expiryCutoffs(now);
+    expect(c.openDepartedBefore.toISOString()).toBe('2026-12-06T11:00:00.000Z');
+    expect(c.matchedDepartedBefore.toISOString()).toBe('2026-12-06T06:00:00.000Z');
+    expect(c.completedBefore.toISOString()).toBe('2026-12-05T12:00:00.000Z');
   });
 });

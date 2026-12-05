@@ -8,6 +8,7 @@ import { toMe } from '../common/mappers.js';
 import { EmailVerificationService } from '../email/email-verification.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AccessPayload } from '../common/auth.guard.js';
+import { LoginAttempts } from './login-attempts.js';
 
 interface RefreshPayload {
   sub: string;
@@ -25,6 +26,8 @@ export interface RegisterData {
 
 @Injectable()
 export class AuthService {
+  private readonly attempts = new LoginAttempts();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -67,10 +70,15 @@ export class AuthService {
   }
 
   async login(phone: string, password: string): Promise<AuthResponse> {
+    this.attempts.assertAllowed(phone);
     const user = await this.prisma.user.findUnique({ where: { phone }, include: { driverProfile: true } });
     // Même message dans les deux cas pour ne pas révéler quels numéros sont inscrits.
     const ok = user ? await argon2.verify(user.passwordHash, password) : false;
-    if (!user || !ok) throw new UnauthorizedException('Numéro ou mot de passe incorrect.');
+    if (!user || !ok) {
+      this.attempts.fail(phone);
+      throw new UnauthorizedException('Numéro ou mot de passe incorrect.');
+    }
+    this.attempts.succeed(phone);
     if (!user.isActive) throw new ForbiddenException('Ce compte a été suspendu. Contactez le support SoussDrive.');
     return this.issue(user);
   }
@@ -90,6 +98,23 @@ export class AuthService {
   }
 
   /** Déconnexion : invalide tous les jetons de rafraîchissement de l'utilisateur. */
+  /**
+   * Changement de mot de passe : l'ancien est vérifié, puis toutes les autres sessions sont fermées
+   * (tokenVersion). Cet appareil reçoit de nouveaux jetons pour rester connecté.
+   */
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<AuthResponse> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !(await argon2.verify(user.passwordHash, currentPassword))) {
+      throw new UnauthorizedException('Mot de passe actuel incorrect.');
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: await argon2.hash(newPassword), tokenVersion: { increment: 1 } },
+      include: { driverProfile: true },
+    });
+    return this.issue(updated);
+  }
+
   async logout(userId: string): Promise<void> {
     await this.prisma.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
   }

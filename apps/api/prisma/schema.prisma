@@ -38,6 +38,7 @@ enum RequestStatus {
   COMPLETED
   CONFIRMED
   CANCELLED
+  EXPIRED
 }
 
 enum OfferStatus {

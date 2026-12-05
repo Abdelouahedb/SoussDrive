@@ -51,18 +51,29 @@ export type LoginInput = z.input<typeof loginSchema>;
 export const refreshSchema = z.object({ refreshToken: z.string().min(10) });
 
 export const updateProfileSchema = z.object({
-  fullName: z.string().trim().min(3).max(80).optional(),
+  fullName: z.string().trim().min(3, 'Entrez votre nom complet.').max(80).optional(),
   email: z.email('Adresse e-mail invalide.').optional(),
   vehicle: z
     .object({
       type: z.enum(['CAR', 'MOTO']),
-      model: z.string().trim().min(2).max(60),
-      plate: z.string().trim().min(3).max(20),
+      model: z.string().trim().min(2, 'Indiquez le modèle du véhicule.').max(60),
+      plate: z.string().trim().min(3, 'Indiquez la plaque d’immatriculation.').max(20),
       seats: z.number().int().min(1).max(MAX_SEATS.CAR),
     })
     .optional(),
 });
 export type UpdateProfileInput = z.input<typeof updateProfileSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Entrez votre mot de passe actuel.'),
+    newPassword: passwordSchema,
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: 'Le nouveau mot de passe doit être différent de l’actuel.',
+    path: ['newPassword'],
+  });
+export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 
 /** Durée de validité du code de vérification envoyé par e-mail. */
 export const EMAIL_CODE_TTL_MINUTES = 15;

@@ -55,6 +55,7 @@ const statusTone: Record<RequestStatus, 'neutral' | 'saffron' | 'argan' | 'dange
   COMPLETED: 'saffron',
   CONFIRMED: 'argan',
   CANCELLED: 'danger',
+  EXPIRED: 'neutral',
 };
 
 export function StatusPill({ status }: { status: RequestStatus }) {
@@ -172,13 +173,15 @@ const STEPS: { status: RequestStatus; label: string }[] = [
 
 /** Étapes de la course : c'est une vraie séquence, d'où la numérotation. */
 export function RideProgress({ status }: { status: RequestStatus }) {
-  if (status === 'CANCELLED') return null;
+  if (status === 'CANCELLED' || status === 'EXPIRED') return null;
   const current = STEPS.findIndex((s) => s.status === status);
   return (
     <View style={{ gap: 0 }} accessibilityLabel={`Étape ${current + 1} sur ${STEPS.length} : ${STEPS[current]?.label}`}>
       {STEPS.map((s, i) => {
-        const done = i < current;
-        const active = i === current;
+        // La course confirmée est la dernière étape : elle est alors terminée, pas « en cours ».
+        const finished = status === 'CONFIRMED';
+        const done = i < current || (finished && i === current);
+        const active = i === current && !finished;
         return (
           <View key={s.status} style={styles.step}>
             <View style={{ alignItems: 'center' }}>

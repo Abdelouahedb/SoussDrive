@@ -1,5 +1,5 @@
 import type { OfferDto, RideRequestDto } from '@soussdrive/shared';
-import { vehicleTypeLabel } from '@soussdrive/shared';
+import { canStartRide, startAllowedFrom, vehicleTypeLabel } from '@soussdrive/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -10,7 +10,7 @@ import { Button, Card, ErrorText, Loading, Pill, Screen, SectionTitle, T } from 
 import { useOffers, useRequest, useRequestAction } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
-import { formatDeparture, formatKm, formatPhone, plural } from '@/lib/format';
+import { formatDeparture, formatKm, formatPhone, formatTime, plural } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 
@@ -63,7 +63,7 @@ export default function RequestDetail() {
             <Price value={shownPrice} size="md" />
           </View>
           <T variant="caption" color={colors.stone} style={{ textAlign: 'right' }}>
-            Minimum carburant{'\n'}
+            Prix minimum{'\n'}
             {r.minPriceMad} MAD
           </T>
         </View>
@@ -77,11 +77,20 @@ export default function RequestDetail() {
         ) : null}
       </Card>
 
-      {r.status !== 'CANCELLED' ? <RideMap r={r} viewerId={user?.id} /> : null}
+      {r.status === 'EXPIRED' ? (
+        <Card>
+          <T variant="bodyStrong">Demande expirée</T>
+          <T variant="small" color={colors.stone}>
+            L’heure de départ est passée sans que la course ait lieu. Elle a été retirée automatiquement.
+          </T>
+        </Card>
+      ) : null}
+
+      {r.status !== 'CANCELLED' && r.status !== 'EXPIRED' ? <RideMap r={r} viewerId={user?.id} /> : null}
 
       {isClient ? <ClientActions r={r} /> : <DriverActions r={r} />}
 
-      {r.status !== 'CANCELLED' ? (
+      {r.status !== 'CANCELLED' && r.status !== 'EXPIRED' ? (
         <>
           <SectionTitle>Suivi</SectionTitle>
           <RideProgress status={r.status} />
@@ -187,6 +196,18 @@ function OfferCard({ offer, askedPrice, requestId }: { offer: OfferDto; askedPri
   const accept = useRequestAction(() => api(`/offers/${offer.id}/accept`, { method: 'POST' }), requestId);
   const decline = useRequestAction(() => api(`/offers/${offer.id}/decline`, { method: 'POST' }), requestId);
   const diff = offer.priceMad - askedPrice;
+  // Une offre plus chère que le prix demandé se confirme : c'est un engagement à payer plus.
+  const askAccept = async () => {
+    if (diff > 0) {
+      const ok = await confirmAction(
+        `Accepter ${offer.priceMad} MAD ?`,
+        `${offer.driver.fullName.split(' ')[0]} propose ${diff} MAD de plus que votre prix (${askedPrice} MAD). Les autres offres seront refusées.`,
+        `Accepter ${offer.priceMad} MAD`,
+      );
+      if (!ok) return;
+    }
+    accept.mutate();
+  };
 
   return (
     <Card>
@@ -202,7 +223,7 @@ function OfferCard({ offer, askedPrice, requestId }: { offer: OfferDto; askedPri
       ) : null}
       <View style={styles.contact}>
         <Button label="Refuser" kind="ghost" style={{ flex: 1 }} onPress={() => decline.mutate()} loading={decline.isPending} disabled={accept.isPending} />
-        <Button label="Accepter" style={{ flex: 1.4 }} onPress={() => accept.mutate()} loading={accept.isPending} disabled={decline.isPending} />
+        <Button label="Accepter" style={{ flex: 1.4 }} onPress={askAccept} loading={accept.isPending} disabled={decline.isPending} />
       </View>
       <ActionError error={accept.error ?? decline.error} />
     </Card>
@@ -318,7 +339,16 @@ function DriverActions({ r }: { r: RideRequestDto }) {
           <T variant="small" color={colors.stone}>
             Organisez le rendez-vous par téléphone ou par message. Une fois le client à bord, démarrez la course.
           </T>
-          <Button label="Démarrer la course" kind="secondary" icon="play" onPress={() => start.mutate()} loading={start.isPending} />
+          {canStartRide(r.departureAt) ? (
+            <Button label="Démarrer la course" kind="secondary" icon="play" onPress={() => start.mutate()} loading={start.isPending} />
+          ) : (
+            <>
+              <Button label="Démarrer la course" kind="secondary" icon="play" disabled />
+              <T variant="caption" color={colors.stone} style={{ textAlign: 'center' }}>
+                Vous pourrez démarrer à partir de {formatTime(startAllowedFrom(r.departureAt))}, 1 h avant le départ.
+              </T>
+            </>
+          )}
           <Button label="Me désister" kind="danger" onPress={askRelease} loading={release.isPending} />
           <ActionError error={start.error ?? release.error} />
         </Card>

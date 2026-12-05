@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { SocketEvent, splitFare, type LatLng } from '@soussdrive/shared';
+import { canStartRide, SocketEvent, splitFare, startAllowedFrom, type LatLng } from '@soussdrive/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../pricing/routing.service.js';
 import { SettingsService } from '../pricing/settings.service.js';
@@ -63,6 +63,16 @@ export class LifecycleService {
   }
 
   async start(id: string, driverId: string) {
+    // Pas de démarrage la veille : au plus tôt 1 h avant l'heure prévue (voir START_EARLY_MIN).
+    const ride = await this.prisma.rideRequest.findUnique({ where: { id }, select: { departureAt: true } });
+    if (ride && !canStartRide(ride.departureAt)) {
+      const from = startAllowedFrom(ride.departureAt).toLocaleTimeString('fr-MA', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Africa/Casablanca',
+      });
+      throw new ConflictException(`Trop tôt : vous pourrez démarrer la course à partir de ${from}.`);
+    }
     await this.transition(id, { driverId, status: 'MATCHED' }, { status: 'IN_PROGRESS', startedAt: new Date() },
       'La course ne peut pas démarrer : elle n’est pas confirmée ou a déjà commencé.');
   }
@@ -74,20 +84,32 @@ export class LifecycleService {
 
   /** Le client confirme l'arrivée : la course est close et la commission SoussDrive est enregistrée. */
   async confirm(id: string, clientId: string) {
+    const done = await this.close(id, { clientId });
+    if (!done) throw new ConflictException('Le conducteur doit d’abord indiquer la fin de la course.');
+  }
+
+  /**
+   * Clôt une course terminée (statut COMPLETED) et enregistre la commission SoussDrive.
+   * Sert à la confirmation du client et à la confirmation automatique (voir ExpiryService).
+   * Renvoie false si la course n'était pas, ou plus, à confirmer.
+   */
+  async close(id: string, where: { clientId?: string } = {}): Promise<boolean> {
     const settings = await this.settings.get();
-    await this.prisma.$transaction(async (tx) => {
+    const closed = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.rideRequest.updateMany({
-        where: { id, clientId, status: 'COMPLETED' },
+        where: { id, ...where, status: 'COMPLETED' },
         data: { status: 'CONFIRMED', confirmedAt: new Date() },
       });
-      if (!count) throw new ConflictException('Le conducteur doit d’abord indiquer la fin de la course.');
+      if (!count) return false;
       const ride = await tx.rideRequest.findUniqueOrThrow({ where: { id } });
       const { commissionMad } = splitFare(ride.finalPriceMad ?? ride.priceMad, settings.commissionRate);
       await tx.commission.create({
         data: { requestId: id, driverId: ride.driverId!, amountMad: commissionMad, rate: settings.commissionRate },
       });
+      return true;
     });
-    await this.notify(id);
+    if (closed) await this.notify(id);
+    return closed;
   }
 
   /**

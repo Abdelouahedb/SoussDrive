@@ -5,16 +5,25 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useEarnings, useReviews } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
+import { confirmAction } from '@/lib/confirm';
 import { formatMad, formatPhone } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 import type { MeDto } from '@soussdrive/shared';
+import { AccountSettings } from './account-settings';
 import { EmailVerificationCard, VerifiedEmailBadge } from './email-verification';
 import { Avatar, Button, Card, ErrorText, Pill, Screen, SectionTitle, Stars, T } from './ui';
+
+const reviewDate = new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** Profil commun : identité, note, avis reçus ; pour un conducteur, gains et permis. */
 export function ProfileScreen() {
   const { user, signOut } = useAuth();
+  const askSignOut = async () => {
+    if (await confirmAction('Se déconnecter ?', 'Vous devrez saisir à nouveau votre numéro et votre mot de passe.', 'Se déconnecter')) {
+      await signOut();
+    }
+  };
   const isDriver = user?.role === 'DRIVER';
   const earnings = useEarnings(isDriver);
   const reviews = useReviews(user?.id);
@@ -43,6 +52,8 @@ export function ProfileScreen() {
       {isDriver ? <DriverSection user={user} /> : null}
 
       <EmailVerificationCard user={user} />
+
+      <AccountSettings user={user} />
 
       {isDriver && earnings.data ? (
         <Card>
@@ -85,11 +96,14 @@ export function ProfileScreen() {
             <T variant="smallStrong">{r.author.fullName}</T>
             <Stars value={r.stars} />
           </View>
+          <T variant="caption" color={colors.stone}>
+            {reviewDate.format(new Date(r.createdAt))}
+          </T>
           {r.comment ? <T variant="small">{r.comment}</T> : null}
         </Card>
       ))}
 
-      <Button label="Se déconnecter" kind="danger" icon="log-out-outline" onPress={signOut} />
+      <Button label="Se déconnecter" kind="danger" icon="log-out-outline" onPress={askSignOut} />
     </Screen>
   );
 }

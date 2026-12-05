@@ -12,7 +12,8 @@ export type VehicleType = (typeof VehicleType)[keyof typeof VehicleType];
 /**
  * Cycle de vie d'une demande de course :
  * OPEN → MATCHED → IN_PROGRESS → COMPLETED → CONFIRMED
- * OPEN | MATCHED → CANCELLED
+ * OPEN | MATCHED → CANCELLED (annulée par le client)
+ * OPEN | MATCHED → EXPIRED (date de départ dépassée sans course, voir rules.ts)
  */
 export const RequestStatus = {
   OPEN: 'OPEN',
@@ -21,6 +22,7 @@ export const RequestStatus = {
   COMPLETED: 'COMPLETED',
   CONFIRMED: 'CONFIRMED',
   CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
 } as const;
 export type RequestStatus = (typeof RequestStatus)[keyof typeof RequestStatus];
 
@@ -59,6 +61,7 @@ export const requestStatusLabel: Record<RequestStatus, string> = {
   COMPLETED: 'Arrivée à confirmer',
   CONFIRMED: 'Course terminée',
   CANCELLED: 'Annulée',
+  EXPIRED: 'Expirée',
 };
 
 export const offerStatusLabel: Record<OfferStatus, string> = {
