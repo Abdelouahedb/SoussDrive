@@ -1,8 +1,11 @@
 import type {
+  AdjustWalletInput,
   AdminStatsDto,
   AdminUserDto,
+  AdminWalletDto,
   CommissionDto,
   DriverEarningsDto,
+  DriverWalletRowDto,
   MessageDto,
   OfferDto,
   PricingSettings,
@@ -12,6 +15,8 @@ import type {
   ReviewDto,
   RideRequestDto,
   RouteDto,
+  TopUpInput,
+  WalletDto,
 } from '@soussdrive/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -135,6 +140,44 @@ export const useAdminUsers = (params: { role?: string; q?: string; pendingLicens
 
 export const useAdminCommissions = () =>
   useQuery({ queryKey: ['admin', 'commissions'], queryFn: () => api<CommissionDto[]>('/admin/commissions') });
+
+export const useWallet = (enabled = true) =>
+  useQuery({ queryKey: ['wallet'], queryFn: () => api<WalletDto>('/wallet'), enabled });
+
+export function useTopUp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TopUpInput) => api<WalletDto>('/wallet/top-ups', { body: input }),
+    onSuccess: (wallet) => qc.setQueryData(['wallet'], wallet),
+  });
+}
+
+export const useAdminWallets = () =>
+  useQuery({
+    queryKey: ['admin', 'wallets'],
+    queryFn: () => api<DriverWalletRowDto[]>('/admin/wallets'),
+    refetchInterval: POLL,
+  });
+
+export const useAdminWallet = (driverId: string) =>
+  useQuery({
+    queryKey: ['admin', 'wallets', driverId],
+    queryFn: () => api<AdminWalletDto>(`/admin/wallets/${driverId}`),
+  });
+
+export function useAdjustWallet(driverId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdjustWalletInput) =>
+      api<AdminWalletDto>(`/admin/wallets/${driverId}/adjust`, { body: input }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin', 'wallets'] }),
+        qc.invalidateQueries({ queryKey: ['admin', 'stats'] }),
+      ]);
+    },
+  });
+}
 
 /** Mutation qui rafraîchit les demandes et la fiche concernée une fois que le serveur a répondu. */
 export function useRequestAction<TVars = void>(fn: (vars: TVars) => Promise<unknown>, requestId?: string) {

@@ -48,6 +48,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on(SocketEvent.DRIVER_LOCATION, (p: { requestId: string }) => {
       void qc.invalidateQueries({ queryKey: ['request', p.requestId], exact: true });
     });
+    // Solde du conducteur modifié (commission prélevée ou ajustement admin).
+    socket.on(SocketEvent.WALLET_UPDATED, () => {
+      void qc.invalidateQueries({ queryKey: ['wallet'] });
+      void qc.invalidateQueries({ queryKey: ['earnings'] });
+    });
     socket.on(SocketEvent.MESSAGE_NEW, (m: MessageDto) => {
       qc.setQueryData<MessageDto[]>(['messages', m.requestId], (prev) =>
         prev && !prev.some((x) => x.id === m.id) ? [...prev, m] : prev,

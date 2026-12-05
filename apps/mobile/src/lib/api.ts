@@ -8,6 +8,7 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -92,6 +93,9 @@ export async function api<T>(path: string, opts: Options = {}, retry = true): Pr
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, messageFrom(body, res.status));
+  if (!res.ok) {
+    const code = (body as { code?: unknown } | null)?.code;
+    throw new ApiError(res.status, messageFrom(body, res.status), typeof code === 'string' ? code : undefined);
+  }
   return body as T;
 }
