@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { RequestCard } from '@/components/ride';
 import { Button, Card, EmptyState, ErrorText, Field, Loading, Screen, Segmented, T } from '@/components/ui';
+import { BalanceBanner } from '@/components/wallet';
 import { useFeed } from '@/hooks/api-hooks';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { useAuth } from '@/providers/auth';
@@ -57,6 +58,8 @@ export default function Feed() {
           </T>
         ) : null}
       </View>
+
+      <BalanceBanner />
 
       {!verified ? (
         <Card style={{ borderColor: colors.saffron, borderWidth: 1.5 }}>

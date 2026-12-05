@@ -1,5 +1,5 @@
 import type { OfferDto, RideRequestDto } from '@soussdrive/shared';
-import { canStartRide, startAllowedFrom, vehicleTypeLabel } from '@soussdrive/shared';
+import { canStartRide, fromCentimes, requiredBalanceCentimes, startAllowedFrom, vehicleTypeLabel } from '@soussdrive/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -7,10 +7,10 @@ import { Stepper } from '@/components/pickers';
 import { PersonRow, Price, RideProgress, RouteLine, StatusPill } from '@/components/ride';
 import { RideMap } from '@/components/ride-map';
 import { Button, Card, ErrorText, Loading, Pill, Screen, SectionTitle, T } from '@/components/ui';
-import { useOffers, useRequest, useRequestAction } from '@/hooks/api-hooks';
+import { useOffers, usePricingSettings, useRequest, useRequestAction } from '@/hooks/api-hooks';
 import { api, ApiError } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
-import { formatDeparture, formatKm, formatPhone, formatTime, plural } from '@/lib/format';
+import { formatDeparture, formatKm, formatMad, formatPhone, formatTime, plural } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 
@@ -243,6 +243,7 @@ function DriverActions({ r }: { r: RideRequestDto }) {
   const [draft, setPrice] = useState<number | null>(null);
   const price = Math.max(draft ?? myOffer?.priceMad ?? r.priceMad, r.priceMad);
   const [composing, setComposing] = useState(false);
+  const settings = usePricingSettings();
 
   const submit = useRequestAction(
     (p: number) => api(`/requests/${r.id}/offers`, { body: { priceMad: p } }),
@@ -305,6 +306,13 @@ function DriverActions({ r }: { r: RideRequestDto }) {
             </T>
           )}
 
+          {settings.data ? (
+            <T variant="small" color={colors.stone}>
+              Commission SoussDrive : {formatMad(fromCentimes(requiredBalanceCentimes(price, settings.data.commissionRate)))}, prélevée
+              sur votre solde après la course.
+            </T>
+          ) : null}
+
           {composing || pending || myOffer?.status === 'DECLINED' ? (
             <>
               <View style={styles.between}>
@@ -330,6 +338,9 @@ function DriverActions({ r }: { r: RideRequestDto }) {
             <Button label="Refuser cette demande" kind="danger" onPress={askDismiss} loading={dismiss.isPending} />
           )}
           <ActionError error={submit.error ?? withdraw.error ?? dismiss.error} />
+          {submit.error instanceof ApiError && submit.error.code === 'INSUFFICIENT_BALANCE' ? (
+            <Button label="Recharger" icon="add-circle-outline" onPress={() => router.push('/wallet/top-up')} />
+          ) : null}
         </Card>
       ) : null}
 

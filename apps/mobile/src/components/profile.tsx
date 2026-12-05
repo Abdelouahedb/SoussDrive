@@ -13,6 +13,7 @@ import type { MeDto } from '@soussdrive/shared';
 import { AccountSettings } from './account-settings';
 import { EmailVerificationCard, VerifiedEmailBadge } from './email-verification';
 import { Avatar, Button, Card, ErrorText, Pill, Screen, SectionTitle, Stars, T } from './ui';
+import { WalletCard } from './wallet';
 
 const reviewDate = new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -54,6 +55,8 @@ export function ProfileScreen() {
       <EmailVerificationCard user={user} />
 
       <AccountSettings user={user} />
+
+      {isDriver ? <WalletCard /> : null}
 
       {isDriver && earnings.data ? (
         <Card>

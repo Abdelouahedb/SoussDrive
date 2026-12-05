@@ -84,6 +84,8 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={role === 'DRIVER'}>
         <Stack.Screen name="driver" options={{ headerShown: false }} />
+        <Stack.Screen name="wallet/history" options={{ title: 'Mon solde' }} />
+        <Stack.Screen name="wallet/top-up" options={{ title: 'Recharger', presentation: 'modal', headerLeft: () => <BackButton icon="close" /> }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'ADMIN'}>
         <Stack.Screen name="admin" options={{ headerShown: false }} />
