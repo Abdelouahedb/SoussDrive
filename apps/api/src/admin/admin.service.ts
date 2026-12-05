@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { AdminStatsDto, AdminUserDto, CommissionDto, PricingSettings, RideRequestDto } from '@soussdrive/shared';
+import { fromCentimes, type AdminStatsDto, AdminUserDto, CommissionDto, PricingSettings, RideRequestDto } from '@soussdrive/shared';
 import { join } from 'node:path';
 import type { Prisma, Role } from '../generated/prisma/client.js';
 import { requestInclude, toMe, toRequest } from '../common/mappers.js';
@@ -16,23 +16,25 @@ export class AdminService {
   ) {}
 
   async stats(): Promise<AdminStatsDto> {
-    const [users, drivers, openRequests, completedRides, due, paid, pendingLicenses] = await Promise.all([
+    const [users, drivers, openRequests, completedRides, paid, pendingLicenses, negative, positive] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { role: 'DRIVER' } }),
       this.prisma.rideRequest.count({ where: { status: 'OPEN' } }),
       this.prisma.rideRequest.count({ where: { status: 'CONFIRMED' } }),
-      this.prisma.commission.aggregate({ where: { status: 'DUE' }, _sum: { amountMad: true } }),
       this.prisma.commission.aggregate({ where: { status: 'PAID' }, _sum: { amountMad: true } }),
       this.prisma.driverProfile.count({ where: { licenseStatus: 'PENDING' } }),
+      this.prisma.driverProfile.aggregate({ where: { balanceCentimes: { lt: 0 } }, _sum: { balanceCentimes: true } }),
+      this.prisma.driverProfile.aggregate({ where: { balanceCentimes: { gt: 0 } }, _sum: { balanceCentimes: true } }),
     ]);
     return {
       users,
       drivers,
       openRequests,
       completedRides,
-      commissionDueMad: due._sum.amountMad ?? 0,
       commissionPaidMad: paid._sum.amountMad ?? 0,
       pendingLicenses,
+      negativeBalancesMad: fromCentimes(Math.abs(negative._sum.balanceCentimes ?? 0)),
+      prepaidBalancesMad: fromCentimes(positive._sum.balanceCentimes ?? 0),
     };
   }
 
@@ -85,9 +87,8 @@ export class AdminService {
     return this.settings.update(s);
   }
 
-  async commissions(status?: 'DUE' | 'PAID'): Promise<CommissionDto[]> {
+  async commissions(): Promise<CommissionDto[]> {
     const rows = await this.prisma.commission.findMany({
-      where: status ? { status } : {},
       include: {
         driver: { select: { id: true, fullName: true, phone: true } },
         request: { select: { originLabel: true, destLabel: true, priceMad: true, finalPriceMad: true, departureAt: true } },
@@ -110,14 +111,6 @@ export class AdminService {
         departureAt: c.request.departureAt.toISOString(),
       },
     }));
-  }
-
-  async markPaid(id: string): Promise<void> {
-    const { count } = await this.prisma.commission.updateMany({
-      where: { id, status: 'DUE' },
-      data: { status: 'PAID', paidAt: new Date() },
-    });
-    if (!count) throw new NotFoundException('Commission introuvable ou déjà réglée.');
   }
 
   async recentRequests(adminId: string): Promise<RideRequestDto[]> {

@@ -147,4 +147,65 @@ describe('Solde prépayé du conducteur (e2e)', () => {
     );
     await request(app.getHttpServer()).post(`/offers/${offerRow.id}/accept`).set(auth(client)).expect(204);
   });
+
+  describe('administration des soldes', () => {
+    let admin: { accessToken: string };
+    const adjust = (driverId: string, body: object) =>
+      request(app.getHttpServer()).post(`/admin/wallets/${driverId}/adjust`).set(auth(admin)).send(body);
+
+    beforeAll(async () => {
+      const registered = await register('CLIENT', 5);
+      await prisma.user.update({ where: { id: registered.user.id }, data: { role: 'ADMIN' } });
+      // Le rôle est lu dans le JWT : il faut se reconnecter pour qu'il porte ADMIN.
+      const login = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ phone: phone(5), password: 'motdepasse1' })
+        .expect(200);
+      admin = login.body;
+    });
+
+    it('laisse l’admin créditer et débiter avec un motif', async () => {
+      const note = 'Espèces reçues à l’agence';
+      const credit = await adjust(d1.user.id, { amountMad: 50, note }).expect(200);
+      expect(credit.body.entries[0]).toMatchObject({ kind: 'ADMIN_CREDIT', amountMad: 50, note });
+      expect(credit.body.driver.id).toBe(d1.user.id);
+      const debit = await adjust(d1.user.id, { amountMad: -20, note: 'Correction' }).expect(200);
+      expect(debit.body.entries[0]).toMatchObject({ kind: 'ADMIN_DEBIT', amountMad: -20, note: 'Correction' });
+      await adjust(d1.user.id, { amountMad: 10 }).expect(400);
+      const own = await request(app.getHttpServer()).get('/wallet').set(auth(d1)).expect(200);
+      expect(own.body.balanceMad).toBe(debit.body.balanceMad);
+      expect(own.body.balanceMad).toBe(180);
+    });
+
+    it('refuse un ajustement pour un conducteur inconnu', async () => {
+      const before = await prisma.walletEntry.count();
+      await adjust(randomUUID(), { amountMad: 10, note: 'Test' }).expect(404);
+      await adjust(client.user.id, { amountMad: 10, note: 'Test' }).expect(404);
+      expect(await prisma.walletEntry.count()).toBe(before);
+    });
+
+    it('liste les soldes du plus bas au plus haut', async () => {
+      const res = await request(app.getHttpServer()).get('/admin/wallets').set(auth(admin)).expect(200);
+      const balances = res.body.map((r: { balanceMad: number }) => r.balanceMad);
+      expect(balances).toEqual([...balances].sort((a: number, b: number) => a - b));
+      const row = res.body.find((r: { driver: { id: string } }) => r.driver.id === d1.user.id);
+      expect(row).toMatchObject({ balanceMad: 180 });
+      expect(typeof row.lastEntryAt).toBe('string');
+    });
+
+    it('résume les soldes dans les statistiques', async () => {
+      const res = await request(app.getHttpServer()).get('/admin/stats').set(auth(admin)).expect(200);
+      expect(res.body.negativeBalancesMad).toBeGreaterThanOrEqual(0);
+      expect(res.body.prepaidBalancesMad).toBeGreaterThanOrEqual(0);
+      expect(res.body).not.toHaveProperty('commissionDueMad');
+    });
+
+    it('n’expose plus le marquage manuel', async () => {
+      await request(app.getHttpServer()).post(`/admin/commissions/${randomUUID()}/paid`).set(auth(admin)).expect(404);
+    });
+
+    it('refuse la liste des soldes à un conducteur', async () => {
+      await request(app.getHttpServer()).get('/admin/wallets').set(auth(d1)).expect(403);
+    });
+  });
 });

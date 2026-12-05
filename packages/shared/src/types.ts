@@ -171,9 +171,11 @@ export interface AdminStatsDto {
   drivers: number;
   openRequests: number;
   completedRides: number;
-  commissionDueMad: number;
   commissionPaidMad: number;
   pendingLicenses: number;
+  /** Somme des soldes négatifs (ce que les conducteurs doivent), en valeur positive. */
+  negativeBalancesMad: number;
+  prepaidBalancesMad: number;
 }
 
 export interface DriverEarningsDto {

@@ -33,7 +33,8 @@ export default function AdminDashboard() {
       {stats.isLoading ? <Loading /> : null}
       {s ? (
         <View style={styles.grid}>
-          <Stat label="Commissions à encaisser" value={formatMad(Math.round(s.commissionDueMad * 100) / 100)} wide />
+          <Stat label="Soldes négatifs" value={formatMad(s.negativeBalancesMad)} wide />
+          <Stat label="Soldes prépayés" value={formatMad(s.prepaidBalancesMad)} />
           <Stat label="Demandes ouvertes" value={String(s.openRequests)} />
           <Stat label="Courses terminées" value={String(s.completedRides)} />
           <Stat label="Utilisateurs" value={String(s.users)} />

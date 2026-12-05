@@ -1,9 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
-import { pricingSettingsSchema, reviewLicenseSchema, setUserActiveSchema } from '@soussdrive/shared';
+import { adjustWalletSchema, pricingSettingsSchema, reviewLicenseSchema, setUserActiveSchema } from '@soussdrive/shared';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentUser, Roles, type AuthUser } from '../common/auth.decorators.js';
 import { uuidParam } from '../common/params.js';
+import { WalletService } from '../wallet/wallet.service.js';
 import { AdminService } from './admin.service.js';
 
 const usersQuery = z.object({
@@ -14,12 +15,14 @@ const usersQuery = z.object({
     .optional()
     .transform((v) => v === 'true'),
 });
-const commissionsQuery = z.object({ status: z.enum(['DUE', 'PAID']).optional() });
 
 @Roles('ADMIN')
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly wallets: WalletService,
+  ) {}
 
   @Get('stats')
   stats() {
@@ -66,14 +69,28 @@ export class AdminController {
   }
 
   @Get('commissions')
-  commissions(@Query({ schema: commissionsQuery }) q: z.output<typeof commissionsQuery>) {
-    return this.admin.commissions(q.status);
+  commissions() {
+    return this.admin.commissions();
   }
 
-  @Post('commissions/:id/paid')
-  @HttpCode(204)
-  markPaid(@Param('id', uuidParam) id: string) {
-    return this.admin.markPaid(id);
+  @Get('wallets')
+  listWallets() {
+    return this.wallets.listForAdmin();
+  }
+
+  @Get('wallets/:driverId')
+  wallet(@Param('driverId', uuidParam) driverId: string) {
+    return this.wallets.viewForAdmin(driverId);
+  }
+
+  @Post('wallets/:driverId/adjust')
+  @HttpCode(200)
+  adjustWallet(
+    @Param('driverId', uuidParam) driverId: string,
+    @Body({ schema: adjustWalletSchema }) body: z.output<typeof adjustWalletSchema>,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.wallets.adjust(driverId, body, user.id);
   }
 
   @Get('requests')
