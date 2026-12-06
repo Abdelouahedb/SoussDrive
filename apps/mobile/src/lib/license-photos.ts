@@ -1,7 +1,7 @@
 import type { LicensePhoto } from '@soussdrive/shared';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { ImagePickerAsset } from 'expo-image-picker';
-import { Platform } from 'react-native';
+import { appendLocalFile } from './upload';
 
 /** Photo prête à l'envoi : un JPEG local. */
 export type PreparedPhoto = { uri: string };
@@ -30,12 +30,6 @@ export async function preparePhoto(asset: ImagePickerAsset): Promise<PreparedPho
 }
 
 /** Ajoute la photo au formulaire sous le nom de son champ, comme l'API l'attend. */
-export async function appendJpeg(form: FormData, field: LicensePhoto, photo: PreparedPhoto): Promise<void> {
-  const name = `${field}.jpg`;
-  if (Platform.OS === 'web') {
-    form.append(field, await (await fetch(photo.uri)).blob(), name);
-  } else {
-    // React Native lit le fichier désigné par uri ; la conversion en Blob ne sert qu'à TypeScript.
-    form.append(field, { uri: photo.uri, name, type: 'image/jpeg' } as unknown as Blob);
-  }
+export function appendJpeg(form: FormData, field: LicensePhoto, photo: PreparedPhoto): Promise<void> {
+  return appendLocalFile(form, field, photo.uri, `${field}.jpg`, 'image/jpeg');
 }

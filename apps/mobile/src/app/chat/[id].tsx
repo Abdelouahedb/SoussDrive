@@ -27,6 +27,7 @@ import { Avatar, ErrorText, Loading, Stars, T, type IconName } from '@/component
 import { useMessages, useRequest } from '@/hooks/api-hooks';
 import { useCurrentLocation } from '@/hooks/use-location';
 import { api, ApiError } from '@/lib/api';
+import { appendLocalFile } from '@/lib/upload';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -94,11 +95,7 @@ export default function Chat() {
     const mime = asset.mimeType ?? (isVideo ? 'video/mp4' : 'image/jpeg');
     const name = asset.fileName ?? (isVideo ? 'video.mp4' : 'photo.jpg');
     const form = new FormData();
-    if (Platform.OS === 'web') {
-      form.append('file', await (await fetch(asset.uri)).blob(), name);
-    } else {
-      form.append('file', { uri: asset.uri, name, type: mime } as unknown as Blob);
-    }
+    await appendLocalFile(form, 'file', asset.uri, name, mime);
     await run(
       isVideo ? 'video' : 'photo',
       () => api<MessageDto>(`/requests/${id}/messages/media`, { form }),
