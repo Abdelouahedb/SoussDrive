@@ -24,6 +24,7 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 - [Vérification du permis et du visage](#vérification-du-permis-et-du-visage)
 - [Solde prépayé et commission](#solde-prépayé-et-commission)
 - [Prix minimum](#prix-minimum)
+- [Découvrir le Souss](#découvrir-le-souss)
 - [Modèle de données](#modèle-de-données)
 - [Diagrammes de conception](#diagrammes-de-conception)
 - [Commandes utiles](#commandes-utiles)
@@ -42,6 +43,7 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 - Offres des conducteurs en temps réel, profil et notes de chacun, choix d'une offre.
 - Appel, SMS et messagerie (texte, photo, vidéo, position) avec le conducteur choisi.
 - Position du conducteur en direct pendant la course, confirmation de l'arrivée, note du conducteur.
+- Onglet **Découvrir** : une vingtaine de lieux du Souss-Massa, aller simple ou aller-retour (excursion) avec le même conducteur ([détails](#découvrir-le-souss)).
 
 **Conducteur**
 - Fil des demandes proches, avec la distance jusqu'au passager ; accepter, proposer plus ou refuser.
@@ -54,6 +56,7 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 - Carte « Permis à vérifier » : les trois photos, l'indice de ressemblance du visage, puis validation ou refus avec un motif.
 - Tarifs : prix du carburant, consommations, coefficient, commission.
 - Soldes des conducteurs : liste, historique, crédit ou débit manuel avec un motif.
+- Lieux : créer, modifier, ordonner, publier ou masquer les lieux de l'onglet Découvrir, avec leurs photos.
 
 **Pour tous** : compte par numéro de téléphone et mot de passe, e-mail vérifiable par code, bandeau de notification à l'arrivée d'un message, notifications push (voir [Notes pour les développeurs](#notes-pour-les-développeurs)).
 
@@ -118,6 +121,8 @@ stateDiagram-v2
     EXPIRED --> [*]
 ```
 
+Pendant une excursion, `IN_PROGRESS` couvre l'aller, l'attente sur place et le retour.
+
 Le même parcours, vu par les participants :
 
 ```mermaid
@@ -160,7 +165,8 @@ pnpm install                                   # dépendances, package partagé,
 pnpm db:up                                     # PostgreSQL (port 5433) + Mailpit (e-mails, port 8025)
 Copy-Item apps/api/.env.example apps/api/.env  # puis changez les secrets JWT
 pnpm --filter api exec prisma migrate deploy   # crée les tables
-pnpm --filter api db:seed                      # comptes et demandes de démonstration
+pnpm --filter api db:seed                      # comptes, demandes et lieux de démonstration
+pnpm --filter api spots:photos                 # photos des lieux depuis Wikimedia Commons, puis publication
 pnpm --filter api models:download              # modèles de visage OpenCV (39 Mo, une seule fois)
 pnpm api                                       # API sur http://localhost:3000
 pnpm mobile                                    # Expo : scannez le QR code avec Expo Go
@@ -282,6 +288,17 @@ prix minimum   = max(prix plancher, arrondi supérieur(coût carburant × coeffi
 Le passager choisit son prix avec un curseur, au dirham près, entre le minimum et le double du minimum (les boutons − / + permettent d'aller au-delà). La barre a trois zones : rouge clair (proche du minimum), orange (prix correct), vert (prix attractif).
 
 Voiture : gasoil, 6,5 L/100 km. Moto : essence, 3 L/100 km. Coefficient : 1,3. Commission : 10 %. L'administrateur modifie toutes ces valeurs dans l'onglet **Tarifs**, car le prix du carburant change souvent au Maroc. Le serveur recalcule toujours le minimum : l'app se contente de l'afficher.
+
+## Découvrir le Souss
+
+L'onglet **Découvrir** du client propose une vingtaine de lieux du Souss-Massa difficiles à atteindre sans voiture (Paradise Valley, Taghazout, Imsouane, Tafraout…), pour les touristes et les étudiants qui sortent le week-end.
+
+- **Liste** : un fil de photos, classé par « Populaires » (l'ordre choisi par l'admin) ou « Près de moi » (distance par la route). Chaque lieu affiche la distance depuis le client et le prix minimum d'un aller simple en voiture, calculé avec la même formule que l'écran Demander.
+- **Page d'un lieu** : photos avec leur crédit, note d'affluence, description, et le choix **aller simple** ou **aller-retour** avec les deux prix minimum. « Y aller » ouvre l'écran Demander déjà rempli.
+- **Excursion** : l'aller-retour est une seule course, avec un seul conducteur. Le conducteur signale son arrivée sur place, attend, puis repart avec le client ; le retour a lieu au plus tard 14 h après le départ, et le conducteur est rappelé avant l'heure du retour. Il ne peut pas prendre d'autre course pendant l'excursion. Une seule commission est prélevée, sur le prix final.
+- **Onglet admin Lieux** : créer, modifier, ordonner, publier ou masquer les lieux, ajouter ou retirer des photos, sans publier de nouvelle version de l'app. Un lieu ne s'enregistre que dans la région Souss-Massa.
+
+**Lieux et photos de démonstration.** `pnpm --filter api db:seed` crée les 20 lieux, masqués. `pnpm --filter api spots:photos` télécharge leurs photos depuis **Wikimedia Commons** (licences CC BY, CC BY-SA ou domaine public), les réduit à 1600 px et 800 px sans métadonnées, puis publie les lieux qui ont au moins une photo. L'auteur et la licence de chaque photo sont lus sur Commons et affichés sous la photo dans l'app. Les photos sont rangées dans `apps/api/uploads/spots/`, ignoré par git. Sans connexion, le script s'arrête avec un message et les lieux restent masqués : relancez-le plus tard. Les notes d'affluence de démonstration sont des tendances générales (week-ends, été, vacances), pas des mesures : l'admin peut les modifier.
 
 ## Modèle de données
 
@@ -407,6 +424,7 @@ Source : [`soussdrive-marketplace-classes.drawio`](docs/diagrams/soussdrive-mark
 | `pnpm --filter api db:studio` | explorer la base dans le navigateur (Prisma Studio) |
 | `pnpm --filter api models:download` | modèles de visage OpenCV |
 | `pnpm --filter api face:compare <selfie> <recto>` | comparer deux photos avec le vrai moteur |
+| `pnpm --filter api spots:photos` | télécharger les photos des lieux de démonstration (Wikimedia Commons) et publier les lieux |
 | `pnpm --filter mobile lint` | lint de l'app |
 
 ## Tests
