@@ -32,6 +32,8 @@ export function DeparturePicker({
   visible,
   value,
   earliest,
+  latest,
+  title = 'Date et heure du départ',
   focus,
   onClose,
   onConfirm,
@@ -39,6 +41,9 @@ export function DeparturePicker({
   visible: boolean;
   value: Date;
   earliest: Date;
+  /** Dernier horaire permis (ex. le retour d'une excursion) ; les horaires au-delà sont grisés. */
+  latest?: Date;
+  title?: string;
   /** Partie à montrer en premier : le calendrier ou l'heure. */
   focus: 'date' | 'time';
   onClose: () => void;
@@ -49,12 +54,14 @@ export function DeparturePicker({
   const [month, setMonth] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
 
   const today = startOfDay(new Date());
-  const lastDay = new Date(today.getTime() + MAX_DAYS_AHEAD * 86_400_000);
-  const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const maxDay = new Date(today.getTime() + MAX_DAYS_AHEAD * 86_400_000);
+  const lastDay = latest && latest < maxDay ? startOfDay(latest) : maxDay;
+  const firstDay = startOfDay(earliest);
+  const firstMonth = new Date(firstDay.getFullYear(), firstDay.getMonth(), 1);
   const lastMonth = new Date(lastDay.getFullYear(), lastDay.getMonth(), 1);
 
-  /** Garde l'heure choisie mais ne descend jamais sous `earliest`. */
-  const clamp = (d: Date) => (d < earliest ? new Date(earliest) : d);
+  /** Garde l'heure choisie mais ne sort jamais de `earliest` … `latest`. */
+  const clamp = (d: Date) => (d < earliest ? new Date(earliest) : latest && d > latest ? new Date(latest) : d);
 
   const pickDay = (day: Date) => {
     const d = new Date(day);
@@ -83,9 +90,12 @@ export function DeparturePicker({
   ];
 
   const isToday = sameDay(draft, earliest);
-  const hourDisabled = (h: number) => isToday && h < earliest.getHours();
+  const isLastDay = latest ? sameDay(draft, latest) : false;
+  const hourDisabled = (h: number) =>
+    (isToday && h < earliest.getHours()) || (isLastDay && latest !== undefined && h > latest.getHours());
   const minuteDisabled = (m: number) =>
-    isToday && draft.getHours() === earliest.getHours() && m < earliest.getMinutes();
+    (isToday && draft.getHours() === earliest.getHours() && m < earliest.getMinutes()) ||
+    (isLastDay && latest !== undefined && draft.getHours() === latest.getHours() && m > latest.getMinutes());
 
   const calendarSection = (
     <View style={{ gap: space.sm }}>
@@ -117,7 +127,7 @@ export function DeparturePicker({
               ))}
               {cells.map((day, i) => {
                 if (!day) return <View key={`e${i}`} style={styles.cell} />;
-                const disabled = day < today || day > lastDay;
+                const disabled = day < firstDay || day > lastDay;
                 const selected = sameDay(day, draft);
                 const isTodayCell = sameDay(day, today);
                 return (
@@ -190,7 +200,7 @@ export function DeparturePicker({
         <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
           <View style={styles.header}>
             <T variant="h2" style={{ flex: 1 }}>
-              Date et heure du départ
+              {title}
             </T>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12}>
               <Ionicons name="close" size={28} color={colors.ink} />

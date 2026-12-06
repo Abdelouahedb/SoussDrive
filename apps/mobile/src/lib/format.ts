@@ -51,6 +51,15 @@ export function formatDuration(min: number | null | undefined): string | null {
   return `${h} h ${String(Math.round(min % 60)).padStart(2, '0')}`;
 }
 
+/** « 45 min sur place », « 1 h 30 sur place », « 7 h sur place ». */
+export function formatOnSite(min: number): string {
+  const total = Math.max(0, Math.round(min));
+  if (total < 60) return `${total} min sur place`;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m === 0 ? `${h} h sur place` : `${h} h ${String(m).padStart(2, '0')} sur place`;
+}
+
 /** « À 3,4 km de vous, environ 7 min ». */
 export function formatAway(km: number | null | undefined, min: number | null | undefined, who = 'de vous'): string | null {
   if (km === null || km === undefined) return null;
