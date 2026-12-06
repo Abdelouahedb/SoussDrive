@@ -1,6 +1,6 @@
 import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { minPriceFor, type PricingSettings } from '@soussdrive/shared';
+import { minPriceFor, SocketEvent, splitFare, type PricingSettings } from '@soussdrive/shared';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -8,6 +8,8 @@ import { AppModule } from '../src/app.module.js';
 import type { Prisma, RequestStatus } from '../src/generated/prisma/client.js';
 import { SettingsService } from '../src/pricing/settings.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { RealtimeService } from '../src/realtime/realtime.service.js';
+import { LifecycleService } from '../src/requests/lifecycle.service.js';
 
 /**
  * Excursions aller-retour, contre une vraie base PostgreSQL (docker compose up -d db).
@@ -160,5 +162,81 @@ describe('Excursions aller-retour (e2e)', () => {
       returnStartedAt: null,
     });
     await http().post('/requests').set(auth(client)).send(body(min(840))).expect(201);
+  });
+
+  it('déroule une excursion de bout en bout', async () => {
+    const trip = {
+      origin: { label: 'Agadir, Talborjt', lat: 30.4249, lng: -9.5995 },
+      destination: { label: 'Paradise Valley, Aourir', lat: 30.5894, lng: -9.5228 },
+      vehicleType: 'CAR',
+      tripType: 'ROUND_TRIP',
+    };
+    const q = await http().post('/pricing/quote').set(auth(client)).send(trip).expect(200);
+    const dep = inHours(0.5);
+    const price = q.body.minPriceMad as number;
+    const created = await http()
+      .post('/requests')
+      .set(auth(client))
+      .send({
+        ...trip,
+        clientRequestId: randomUUID(),
+        departureAt: dep.toISOString(),
+        seats: 2,
+        priceMad: price,
+        returnAt: new Date(dep.getTime() + (q.body.durationMin + 30) * 60_000).toISOString(),
+      })
+      .expect(201);
+    const id = created.body.id as string;
+    const offer = await http().post(`/requests/${id}/offers`).set(auth(d1)).send({ priceMad: price }).expect(201);
+    await http().post(`/offers/${offer.body.id}/accept`).set(auth(client)).expect(204);
+    await http().post(`/requests/${id}/start`).set(auth(d1)).expect(204);
+
+    await http().post(`/requests/${id}/arrive`).set(auth(d1)).expect(204);
+    await http().post(`/requests/${id}/arrive`).set(auth(d1)).expect(409);
+    const first = await prisma.rideRequest.findUniqueOrThrow({ where: { id } });
+    expect(first.arrivedAt).not.toBeNull();
+    await http().post(`/requests/${id}/return`).set(auth(d1)).expect(204);
+    await http().post(`/requests/${id}/return`).set(auth(d1)).expect(409);
+    const again = await prisma.rideRequest.findUniqueOrThrow({ where: { id } });
+    expect(again.arrivedAt).toEqual(first.arrivedAt);
+    expect(again.returnStartedAt).not.toBeNull();
+    await http().post(`/requests/${id}/complete`).set(auth(d1)).expect(204);
+    await http().post(`/requests/${id}/confirm`).set(auth(client)).expect(204);
+    const c = await prisma.commission.findFirstOrThrow({ where: { requestId: id } });
+    expect(c.amountMad).toBe(splitFare(price, settings.commissionRate).commissionMad);
+  });
+
+  it('refuse les étapes hors excursion ou dans le désordre', async () => {
+    const oneWay = await ride(client.user.id, 'IN_PROGRESS', inHours(0.5), { driverId: d1.user.id });
+    await http().post(`/requests/${oneWay.id}/arrive`).set(auth(d1)).expect(409);
+    const exc = await excursion({ driverId: d1.user.id, status: 'IN_PROGRESS' });
+    await http().post(`/requests/${exc.id}/return`).set(auth(d1)).expect(409);
+    await http().post(`/requests/${exc.id}/arrive`).set(auth(d2)).expect(409);
+  });
+
+  it('cache la position du conducteur au client pendant l’attente', async () => {
+    const exc = await excursion({
+      driverId: d1.user.id,
+      status: 'IN_PROGRESS',
+      arrivedAt: new Date(),
+      returnAt: inHours(2),
+      driverLat: 30.59,
+      driverLng: -9.52,
+      driverLocatedAt: new Date(),
+    });
+    expect((await http().get(`/requests/${exc.id}`).set(auth(client))).body.driverLocation).toBeNull();
+    expect((await http().get(`/requests/${exc.id}`).set(auth(d1))).body.driverLocation.target).toBe('returnPickup');
+    await prisma.rideRequest.update({ where: { id: exc.id }, data: { returnAt: inHours(0.4) } });
+    expect((await http().get(`/requests/${exc.id}`).set(auth(client))).body.driverLocation.target).toBe('returnPickup');
+  });
+
+  it('n’envoie pas la position au client par Socket.IO pendant l’attente', async () => {
+    const exc = await excursion({ driverId: d1.user.id, status: 'IN_PROGRESS', arrivedAt: new Date(), returnAt: inHours(2) });
+    const spy = vi.spyOn(app.get(RealtimeService), 'toUsers');
+    await app.get(LifecycleService).updateDriverLocation(exc.id, d1.user.id, { lat: 30.5, lng: -9.6 });
+    const sent = spy.mock.calls.filter(([, ev]) => ev === SocketEvent.DRIVER_LOCATION);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![0]).not.toContain(client.user.id);
+    spy.mockRestore();
   });
 });

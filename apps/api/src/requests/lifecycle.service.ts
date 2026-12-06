@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { canStartRide, fromCentimes, SocketEvent, splitFare, startAllowedFrom, toCentimes, type LatLng } from '@soussdrive/shared';
+import { canStartRide, driverTarget, fromCentimes, locationVisibleToClient, SocketEvent, splitFare, startAllowedFrom, toCentimes, type LatLng } from '@soussdrive/shared';
+import type { Prisma } from '../generated/prisma/client.js';
 import { formatHour } from '../common/format-time.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../pricing/routing.service.js';
@@ -44,7 +45,9 @@ export class LifecycleService {
     // Au plus une mise à jour toutes les 5 secondes.
     if (ride.driverLocatedAt && Date.now() - ride.driverLocatedAt.getTime() < 5000) return;
 
-    const target = ride.status === 'MATCHED' ? { lat: ride.originLat, lng: ride.originLng } : { lat: ride.destLat, lng: ride.destLng };
+    // Départ et maison : le point de départ du client ; destination et retour : le lieu de l'excursion.
+    const goal = driverTarget(ride);
+    const target = goal === 'pickup' || goal === 'home' ? { lat: ride.originLat, lng: ride.originLng } : { lat: ride.destLat, lng: ride.destLng };
     const leg = await this.routing.leg(pos, target);
     await this.prisma.rideRequest.update({
       where: { id },
@@ -56,7 +59,9 @@ export class LifecycleService {
         driverEtaMin: leg.durationMin,
       },
     });
-    this.realtime.toUsers([ride.clientId, driverId], SocketEvent.DRIVER_LOCATION, {
+    // Pendant l'attente sur place, le client ne voit pas où est le conducteur (voir locationVisibleToClient).
+    const recipients = locationVisibleToClient(ride, new Date()) ? [ride.clientId, driverId] : [driverId];
+    this.realtime.toUsers(recipients, SocketEvent.DRIVER_LOCATION, {
       requestId: id,
       lat: pos.lat,
       lng: pos.lng,
@@ -74,6 +79,18 @@ export class LifecycleService {
     }
     await this.transition(id, { driverId, status: 'MATCHED' }, { status: 'IN_PROGRESS', startedAt: new Date() },
       'La course ne peut pas démarrer : elle n’est pas confirmée ou a déjà commencé.');
+  }
+
+  /** Excursion : le conducteur signale son arrivée sur place, le temps d'attente commence. */
+  async arrive(id: string, driverId: string) {
+    await this.step(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: null }, { arrivedAt: new Date() },
+      'L’arrivée sur place ne peut pas être signalée : ce n’est pas une excursion en cours, ou elle est déjà signalée.');
+  }
+
+  /** Excursion : le conducteur repart avec le client vers le point de départ. */
+  async startReturn(id: string, driverId: string) {
+    await this.step(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: { not: null }, returnStartedAt: null },
+      { returnStartedAt: new Date() }, 'Le retour ne peut pas commencer : signalez d’abord votre arrivée sur place.');
   }
 
   async complete(id: string, driverId: string) {
@@ -151,6 +168,15 @@ export class LifecycleService {
     data: { status: 'IN_PROGRESS' | 'COMPLETED'; startedAt?: Date; completedAt?: Date } & Partial<typeof CLEAR_LOCATION>,
     conflictMessage: string,
   ) {
+    const exists = await this.prisma.rideRequest.count({ where: { id } });
+    if (!exists) throw new NotFoundException('Cette demande n’existe pas.');
+    const { count } = await this.prisma.rideRequest.updateMany({ where: { id, ...where }, data });
+    if (!count) throw new ConflictException(conflictMessage);
+    await this.notify(id);
+  }
+
+  /** Étape d'excursion : mise à jour conditionnelle, un double appui ne réécrit pas l'horodatage. */
+  private async step(id: string, where: Prisma.RideRequestWhereInput, data: Prisma.RideRequestUpdateManyMutationInput, conflictMessage: string) {
     const exists = await this.prisma.rideRequest.count({ where: { id } });
     if (!exists) throw new NotFoundException('Cette demande n’existe pas.');
     const { count } = await this.prisma.rideRequest.updateMany({ where: { id, ...where }, data });
