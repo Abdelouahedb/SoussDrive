@@ -50,6 +50,10 @@ export const LicenseStatus = {
 } as const;
 export type LicenseStatus = (typeof LicenseStatus)[keyof typeof LicenseStatus];
 
+/** Aller simple, ou excursion aller-retour : le conducteur attend sur place puis ramène le client. */
+export const TripType = { ONE_WAY: 'ONE_WAY', ROUND_TRIP: 'ROUND_TRIP' } as const;
+export type TripType = (typeof TripType)[keyof typeof TripType];
+
 export const CommissionStatus = { DUE: 'DUE', PAID: 'PAID' } as const;
 export type CommissionStatus = (typeof CommissionStatus)[keyof typeof CommissionStatus];
 
@@ -62,6 +66,11 @@ export const requestStatusLabel: Record<RequestStatus, string> = {
   CONFIRMED: 'Course terminée',
   CANCELLED: 'Annulée',
   EXPIRED: 'Expirée',
+};
+
+export const tripTypeLabel: Record<TripType, string> = {
+  ONE_WAY: 'Aller simple',
+  ROUND_TRIP: 'Aller-retour',
 };
 
 export const offerStatusLabel: Record<OfferStatus, string> = {

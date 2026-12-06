@@ -1,4 +1,4 @@
-import type { VehicleType } from './enums.js';
+import type { TripType, VehicleType } from './enums.js';
 
 /**
  * Paramètres tarifaires modifiables par l'administrateur.
@@ -80,6 +80,22 @@ export function computeMinPrice(
     minPriceMad,
   };
 }
+
+/** Nombre de trajets facturés : un aller-retour compte deux fois la distance. */
+export const TRIP_LEGS: Record<TripType, 1 | 2> = { ONE_WAY: 1, ROUND_TRIP: 2 };
+
+/** Prix minimum d'une course ; `distanceKm` est la distance d'un trajet simple. */
+export function minPriceFor(
+  distanceKm: number,
+  tripType: TripType,
+  vehicleType: VehicleType,
+  s: PricingSettings,
+): MinPriceBreakdown {
+  return computeMinPrice(distanceKm * TRIP_LEGS[tripType], vehicleType, s);
+}
+
+/** Vitesse moyenne utilisée pour estimer une durée quand OSRM ne répond pas (km/h). */
+export const FALLBACK_SPEED_KMH = 50;
 
 /** Commission SoussDrive et gain net du conducteur pour un prix final donné. */
 export function splitFare(finalPriceMad: number, commissionRate: number) {

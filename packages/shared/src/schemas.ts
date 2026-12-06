@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LicenseRejectReason } from './enums.js';
+import { LicenseRejectReason, TripType } from './enums.js';
 import { MAX_SEATS } from './pricing.js';
 import { ADJUST_MAX_MAD, TOPUP_MAX_MAD, TOPUP_MIN_MAD } from './rules.js';
 import { toCentimes } from './wallet.js';
@@ -102,6 +102,7 @@ export const quoteSchema = z.object({
   origin: pointSchema,
   destination: pointSchema,
   vehicleType: z.enum(['CAR', 'MOTO']),
+  tripType: z.enum(TripType).default('ONE_WAY'),
 });
 export type QuoteInput = z.infer<typeof quoteSchema>;
 
@@ -112,6 +113,9 @@ export const createRequestSchema = z
     origin: pointSchema,
     destination: pointSchema,
     departureAt: z.coerce.date(),
+    tripType: z.enum(TripType).default('ONE_WAY'),
+    /** Heure du retour, obligatoire pour une excursion aller-retour. */
+    returnAt: z.coerce.date().optional(),
     vehicleType: z.enum(['CAR', 'MOTO']),
     seats: z.number().int().min(1).max(MAX_SEATS.CAR),
     priceMad: z.number().int('Le prix est en dirhams entiers.').positive().max(100000),
@@ -124,6 +128,14 @@ export const createRequestSchema = z
   .refine((v) => v.seats <= MAX_SEATS[v.vehicleType], {
     message: 'Une moto ne transporte qu’un seul passager.',
     path: ['seats'],
+  })
+  .refine((v) => v.tripType !== 'ROUND_TRIP' || v.returnAt, {
+    message: 'Choisissez l’heure du retour.',
+    path: ['returnAt'],
+  })
+  .refine((v) => v.tripType !== 'ONE_WAY' || !v.returnAt, {
+    message: 'Pas d’heure de retour pour un aller simple.',
+    path: ['returnAt'],
   })
   .refine((v) => v.departureAt.getTime() > Date.now() - 5 * 60_000, {
     message: 'La date de départ ne peut pas être dans le passé.',

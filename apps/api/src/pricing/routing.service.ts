@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { estimateRoadKm, haversineKm, type LatLng, type RouteDto } from '@soussdrive/shared';
+import { estimateRoadKm, FALLBACK_SPEED_KMH, haversineKm, type LatLng, type RouteDto } from '@soussdrive/shared';
 import { config } from '../config.js';
 
 export interface RouteDistance {
@@ -13,8 +13,6 @@ export interface Leg {
   source: 'route' | 'estimate';
 }
 
-/** Vitesse moyenne utilisée pour estimer une durée quand OSRM ne répond pas (km/h). */
-const FALLBACK_SPEED_KMH = 50;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const key = (...pts: LatLng[]) => pts.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(';');
 

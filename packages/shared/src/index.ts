@@ -1,4 +1,5 @@
 export * from './enums.js';
+export * from './excursion.js';
 export * from './face-match.js';
 export * from './pricing.js';
 export * from './places.js';
