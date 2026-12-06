@@ -104,7 +104,7 @@ export const quoteSchema = z.object({
   vehicleType: z.enum(['CAR', 'MOTO']),
   tripType: z.enum(TripType).default('ONE_WAY'),
 });
-export type QuoteInput = z.infer<typeof quoteSchema>;
+export type QuoteInput = z.input<typeof quoteSchema>;
 
 export const createRequestSchema = z
   .object({
