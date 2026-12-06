@@ -14,6 +14,7 @@ import { PushModule } from './push/push.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { SpotsModule } from './spots/spots.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 
@@ -33,6 +34,7 @@ import { WalletModule } from './wallet/wallet.module.js';
     ReviewsModule,
     AdminModule,
     WalletModule,
+    SpotsModule,
   ],
   controllers: [HealthController],
   providers: [

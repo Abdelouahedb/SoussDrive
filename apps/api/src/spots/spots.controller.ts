@@ -1,0 +1,40 @@
+import { Controller, Get, NotFoundException, Param, Query, Res } from '@nestjs/common';
+import { spotsQuerySchema } from '@soussdrive/shared';
+import type { Response } from 'express';
+import { join } from 'node:path';
+import type { z } from 'zod';
+import { Public } from '../common/auth.decorators.js';
+import { uuidParam } from '../common/params.js';
+import { SPOT_FILE_RE, SPOT_PHOTO_DIR } from './spot-photos.js';
+import { SpotsService } from './spots.service.js';
+
+type SpotsQuery = z.output<typeof spotsQuerySchema>;
+
+@Controller('spots')
+export class SpotsController {
+  constructor(private readonly spots: SpotsService) {}
+
+  @Get()
+  list(@Query({ schema: spotsQuerySchema }) q: SpotsQuery) {
+    return this.spots.list(q);
+  }
+
+  /** Déclarée avant `:id` pour que « photos » ne soit pas pris pour un identifiant. */
+  @Public()
+  @Get('photos/:file')
+  photo(@Param('file') file: string, @Res() res: Response) {
+    if (!SPOT_FILE_RE.test(file)) throw new NotFoundException();
+    res.sendFile(
+      join(SPOT_PHOTO_DIR, file),
+      { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=604800, immutable' } },
+      (err) => {
+        if (err && !res.headersSent) res.status(404).json({ statusCode: 404, message: 'Not Found' });
+      },
+    );
+  }
+
+  @Get(':id')
+  detail(@Param('id', uuidParam) id: string, @Query({ schema: spotsQuerySchema }) q: SpotsQuery) {
+    return this.spots.detail(id, q);
+  }
+}
