@@ -10,6 +10,7 @@
     "db:down": "docker compose down",
     "api": "pnpm --filter api start:dev",
     "mobile": "pnpm --filter mobile start",
+    "share": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/share.ps1",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "postinstall": "pnpm build:shared"

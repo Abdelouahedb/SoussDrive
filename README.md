@@ -66,6 +66,21 @@ Le téléphone et l'ordinateur doivent être sur le même Wi-Fi : l'app trouve l
 
 Pour tester dans un navigateur : `pnpm --filter mobile exec expo start --web`.
 
+### Partager l'app par Internet
+
+Pour que des amis essaient l'app sur leur téléphone, où qu'ils soient, pendant que votre ordinateur la fait tourner :
+
+```powershell
+pnpm share
+```
+
+La commande lance la base et l'API si besoin, ouvre deux tunnels Cloudflare gratuits (l'un vers l'API, l'autre vers Expo), puis démarre Expo. Elle affiche un lien `exps://…trycloudflare.com` et un QR code : vos amis l'ouvrent dans Expo Go. **Ctrl+C** ferme tout.
+
+- Il faut [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (`winget install --id Cloudflare.cloudflared`) ; aucun compte n'est nécessaire. Le script est pour Windows.
+- Le lien change à chaque lancement : renvoyez le nouveau.
+- Fermez d'abord tout autre Expo : le port 8081 doit être libre.
+- Pendant le partage, toute personne qui a le lien peut ouvrir l'app, y compris les comptes de démonstration et leur connexion rapide (admin compris). Ne le donnez qu'à des personnes de confiance et arrêtez le partage après.
+
 ### Après un `git pull`
 
 ```powershell
