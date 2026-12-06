@@ -9,6 +9,7 @@ import type { Prisma, RequestStatus } from '../src/generated/prisma/client.js';
 import { SettingsService } from '../src/pricing/settings.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { RealtimeService } from '../src/realtime/realtime.service.js';
+import { ExpiryService } from '../src/requests/expiry.service.js';
 import { LifecycleService } from '../src/requests/lifecycle.service.js';
 
 /**
@@ -237,6 +238,23 @@ describe('Excursions aller-retour (e2e)', () => {
     const sent = spy.mock.calls.filter(([, ev]) => ev === SocketEvent.DRIVER_LOCATION);
     expect(sent).toHaveLength(1);
     expect(sent[0]![0]).not.toContain(client.user.id);
+    spy.mockRestore();
+  });
+
+  it('envoie chaque rappel une seule fois, avant le retour', async () => {
+    const now = new Date();
+    const exc = await excursion({ driverId: d1.user.id, status: 'IN_PROGRESS', arrivedAt: now,
+      returnAt: new Date(now.getTime() + 40 * 60_000), destLabel: 'Paradise Valley, Aourir' });
+    const spy = vi.spyOn(app.get(RealtimeService), 'toUsers');
+    const expiry = app.get(ExpiryService);
+    expect((await expiry.run(now)).reminders).toBe(1);
+    const reminders = () => spy.mock.calls.filter(([, ev]) => ev === SocketEvent.RETURN_REMINDER);
+    expect(reminders()[0]![2]).toEqual({ requestId: exc.id, text: expect.stringMatching(/^Retour de Test à Paradise Valley, Aourir à \d\d:\d\d$/) });
+    expect((await expiry.run(new Date(now.getTime() + 15 * 60_000))).reminders).toBe(1); // le client
+    expect((await expiry.run(new Date(now.getTime() + 20 * 60_000))).reminders).toBe(0);
+    await excursion({ driverId: d2.user.id, status: 'IN_PROGRESS', arrivedAt: now, returnStartedAt: now,
+      returnAt: new Date(now.getTime() + 10 * 60_000) });
+    expect((await expiry.run(now)).reminders).toBe(0);
     spy.mockRestore();
   });
 
