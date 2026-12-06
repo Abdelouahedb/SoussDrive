@@ -55,10 +55,11 @@ async function registerPushToken(): Promise<void> {
   await storage.set(PUSH_TOKEN_KEY, token);
 }
 
-/** Ouvre la conversation correspondant à une notification touchée. */
+/** Ouvre la conversation ou la course correspondant à une notification touchée. */
 function openFromNotification(response: Notifications.NotificationResponse | null | undefined) {
   const data = response?.notification.request.content.data as { type?: string; requestId?: string } | undefined;
   if (data?.type === 'message' && data.requestId) router.push(`/chat/${data.requestId}`);
+  if (data?.type === 'request' && data.requestId) router.push(`/request/${data.requestId}`);
 }
 
 /**

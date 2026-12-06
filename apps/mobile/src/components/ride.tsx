@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
+  estimatedDurationMin,
   requestStatusLabel,
   vehicleTypeLabel,
   type PublicUserDto,
@@ -7,10 +8,19 @@ import {
   type RideRequestDto,
 } from '@soussdrive/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatAway, formatDeparture, formatKm, plural } from '@/lib/format';
+import { formatAway, formatDeparture, formatKm, formatOnSite, formatTime, plural } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
 import { VerifiedEmailBadge } from './email-verification';
 import { Avatar, Pill, Stars, T } from './ui';
+
+/** Excursion : « Aller-retour, retour à 16:00 » ; avec `withOnSite`, ajoute le temps sur place « (7 h sur place) ». */
+export function roundTripText(r: RideRequestDto, withOnSite = false): string | null {
+  if (r.tripType !== 'ROUND_TRIP' || !r.returnAt) return null;
+  const base = `Aller-retour, retour à ${formatTime(r.returnAt)}`;
+  if (!withOnSite) return base;
+  const onSite = (new Date(r.returnAt).getTime() - new Date(r.departureAt).getTime()) / 60_000 - estimatedDurationMin(r);
+  return `${base} (${formatOnSite(onSite)})`;
+}
 
 /** Départ et arrivée reliés par un trait, comme sur un billet. */
 export function RouteLine({ from, to, compact }: { from: string; to: string; compact?: boolean }) {
@@ -74,6 +84,7 @@ export function RequestCard({
 }) {
   const r = request;
   const shownPrice = r.finalPriceMad ?? r.myOffer?.priceMad ?? r.priceMad;
+  const roundTrip = roundTripText(r, true);
   let badge: React.ReactNode = <StatusPill status={r.status} />;
   if (perspective === 'client' && r.status === 'OPEN' && r.pendingOffers > 0) {
     badge = <Pill tone="ink" label={plural(r.pendingOffers, 'offre reçue', 'offres reçues')} />;
@@ -102,6 +113,12 @@ export function RequestCard({
           {badge}
         </View>
         <RouteLine from={r.origin.label} to={r.destination.label} compact />
+        {roundTrip ? (
+          <View style={styles.away}>
+            <Ionicons name="repeat" size={14} color={colors.ink} />
+            <T variant="smallStrong">{roundTrip}</T>
+          </View>
+        ) : null}
         {perspective === 'driver' && r.pickupDistanceKm !== null ? (
           <View style={styles.away}>
             <Ionicons name="navigate" size={14} color={colors.ink} />

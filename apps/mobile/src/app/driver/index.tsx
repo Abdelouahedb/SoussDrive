@@ -1,12 +1,13 @@
-import { vehicleTypeLabel } from '@soussdrive/shared';
+import { busyWindow, vehicleTypeLabel } from '@soussdrive/shared';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { RequestCard } from '@/components/ride';
 import { Button, Card, EmptyState, ErrorText, Field, Loading, Screen, Segmented, T } from '@/components/ui';
 import { BalanceBanner } from '@/components/wallet';
-import { useFeed, useWallet } from '@/hooks/api-hooks';
+import { useDriverRides, useFeed, useWallet } from '@/hooks/api-hooks';
 import { useCurrentLocation } from '@/hooks/use-location';
+import { formatTime } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 
@@ -39,6 +40,10 @@ export default function Feed() {
     sort: loc.coords ? sort : 'departure',
   });
   const wallet = useWallet();
+  const rides = useDriverRides();
+  const excursion = rides.data?.find(
+    (r) => r.tripType === 'ROUND_TRIP' && r.status === 'IN_PROGRESS' && r.driver?.id === user?.id,
+  );
   const verified = user?.licenseStatus === 'APPROVED';
   const vehicle = user?.vehicle;
 
@@ -60,6 +65,14 @@ export default function Feed() {
           </T>
         ) : null}
       </View>
+
+      {excursion ? (
+        <Card style={{ backgroundColor: colors.arganSoft, borderColor: colors.arganSoft }}>
+          <T variant="bodyStrong" color={colors.argan}>
+            Excursion en cours jusqu’à {formatTime(busyWindow(excursion).end)} : les demandes reprennent après.
+          </T>
+        </Card>
+      ) : null}
 
       <BalanceBanner />
 

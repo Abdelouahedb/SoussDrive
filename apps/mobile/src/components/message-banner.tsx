@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { messagePreview, type MessageDto } from '@soussdrive/shared';
+import { messagePreview } from '@soussdrive/shared';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIncomingMessage } from '@/providers/realtime';
+import { useIncomingMessage, useReturnReminder } from '@/providers/realtime';
 import { colors, radius, space } from '@/theme/tokens';
 import { Avatar, T } from './ui';
 
@@ -15,22 +15,88 @@ const VISIBLE_MS = 4500;
 const KIND_ICON = { IMAGE: 'image', VIDEO: 'videocam', LOCATION: 'location', TEXT: null } as const;
 
 /**
- * Notification dans l'application : quand un message arrive et qu'on n'est pas dans cette conversation,
- * un bandeau descend en haut de l'écran. Le toucher ouvre la conversation.
- * Fonctionne partout (Expo Go, web), contrairement aux notifications push.
+ * Notifications dans l'application : un bandeau descend en haut de l'écran pour un message reçu
+ * (hors de cette conversation) ou pour le rappel de l'heure du retour d'une excursion.
+ * Le toucher ouvre la conversation ou la course. Fonctionne partout (Expo Go, web), contrairement au push.
  */
 export function MessageBanner() {
+  return (
+    <>
+      <IncomingMessageBanner />
+      <ReturnReminderBanner />
+    </>
+  );
+}
+
+function IncomingMessageBanner() {
   const { incoming, dismiss } = useIncomingMessage();
   const pathname = usePathname();
   // Déjà dans la conversation : le message s'affiche directement, pas besoin de bandeau.
   const shown = incoming && pathname !== `/chat/${incoming.requestId}` ? incoming : null;
 
   if (!shown) return null;
+  const icon = KIND_ICON[shown.kind];
+  const preview = messagePreview(shown.kind, shown.body);
   // La clé recrée le bandeau (et relance son minuteur) à chaque nouveau message.
-  return <Banner key={shown.id} message={shown} onClose={dismiss} />;
+  return (
+    <NotificationBanner
+      key={shown.id}
+      leading={<Avatar name={shown.senderName} size={40} />}
+      title={shown.senderName}
+      body={preview}
+      bodyIcon={icon}
+      openLabel={`Message de ${shown.senderName} : ${preview}. Ouvrir la conversation`}
+      announcement={`Nouveau message de ${shown.senderName}`}
+      onOpen={() => router.push(`/chat/${shown.requestId}`)}
+      onClose={dismiss}
+    />
+  );
 }
 
-function Banner({ message, onClose }: { message: MessageDto; onClose: () => void }) {
+function ReturnReminderBanner() {
+  const { reminder, dismiss } = useReturnReminder();
+  const pathname = usePathname();
+  if (!reminder) return null;
+  // Déjà sur l'écran de la course : l'étape et l'heure du retour y sont affichées.
+  if (pathname === `/request/${reminder.requestId}`) return null;
+  return (
+    <NotificationBanner
+      key={`${reminder.requestId}:${reminder.text}`}
+      leading={
+        <View style={styles.reminderIcon}>
+          <Ionicons name="alarm" size={22} color={colors.ink} />
+        </View>
+      }
+      title="Retour de l’excursion"
+      body={reminder.text}
+      openLabel={`${reminder.text} Ouvrir la course`}
+      announcement={reminder.text}
+      onOpen={() => router.push(`/request/${reminder.requestId}`)}
+      onClose={dismiss}
+    />
+  );
+}
+
+/** Présentation commune des bandeaux : deux boutons côte à côte (ouvrir, fermer), disparition automatique. */
+function NotificationBanner({
+  leading,
+  title,
+  body,
+  bodyIcon,
+  openLabel,
+  announcement,
+  onOpen,
+  onClose,
+}: {
+  leading: ReactNode;
+  title: string;
+  body: string;
+  bodyIcon?: ComponentProps<typeof Ionicons>['name'] | null;
+  openLabel: string;
+  announcement: string;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const [y] = useState(() => new Animated.Value(-140));
 
@@ -42,42 +108,40 @@ function Banner({ message, onClose }: { message: MessageDto; onClose: () => void
       if (reduce) y.setValue(0);
       else Animated.spring(y, { toValue: 0, useNativeDriver: Platform.OS !== 'web', bounciness: 4 }).start();
     });
-    AccessibilityInfo.announceForAccessibility(`Nouveau message de ${message.senderName}`);
+    AccessibilityInfo.announceForAccessibility(announcement);
     const t = setTimeout(onClose, VISIBLE_MS);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [y, onClose, message.senderName]);
+  }, [y, onClose, announcement]);
 
   const open = () => {
     onClose();
-    router.push(`/chat/${message.requestId}`);
+    onOpen();
   };
-  const icon = KIND_ICON[message.kind];
 
   return (
     <Animated.View
       pointerEvents="box-none"
       style={[styles.wrap, { top: insets.top + space.sm, transform: [{ translateY: y }] }]}
     >
-      {/* Deux boutons côte à côte (et non imbriqués) : ouvrir la conversation, ou fermer. */}
       <View style={styles.card}>
         <Pressable
           onPress={open}
           accessibilityRole="button"
-          accessibilityLabel={`Message de ${message.senderName} : ${messagePreview(message.kind, message.body)}. Ouvrir la conversation`}
+          accessibilityLabel={openLabel}
           style={({ pressed }) => [styles.open, pressed && { opacity: 0.85 }]}
         >
-          <Avatar name={message.senderName} size={40} />
+          {leading}
           <View style={{ flex: 1, gap: 2 }}>
             <T variant="smallStrong" color={colors.white} numberOfLines={1}>
-              {message.senderName}
+              {title}
             </T>
             <View style={styles.preview}>
-              {icon ? <Ionicons name={icon} size={14} color="#C9D1E3" /> : null}
+              {bodyIcon ? <Ionicons name={bodyIcon} size={14} color="#C9D1E3" /> : null}
               <T variant="small" color="#C9D1E3" numberOfLines={2} style={{ flexShrink: 1 }}>
-                {messagePreview(message.kind, message.body)}
+                {body}
               </T>
             </View>
           </View>
@@ -110,4 +174,12 @@ const styles = StyleSheet.create({
   },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reminderIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.saffron,
+  },
 });
