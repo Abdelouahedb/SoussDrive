@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { canStartRide, fromCentimes, SocketEvent, splitFare, startAllowedFrom, toCentimes, type LatLng } from '@soussdrive/shared';
+import { formatHour } from '../common/format-time.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../pricing/routing.service.js';
 import { SettingsService } from '../pricing/settings.service.js';
@@ -68,11 +69,7 @@ export class LifecycleService {
     // Pas de démarrage la veille : au plus tôt 1 h avant l'heure prévue (voir START_EARLY_MIN).
     const ride = await this.prisma.rideRequest.findUnique({ where: { id }, select: { departureAt: true } });
     if (ride && !canStartRide(ride.departureAt)) {
-      const from = startAllowedFrom(ride.departureAt).toLocaleTimeString('fr-MA', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Africa/Casablanca',
-      });
+      const from = formatHour(startAllowedFrom(ride.departureAt));
       throw new ConflictException(`Trop tôt : vous pourrez démarrer la course à partir de ${from}.`);
     }
     await this.transition(id, { driverId, status: 'MATCHED' }, { status: 'IN_PROGRESS', startedAt: new Date() },
