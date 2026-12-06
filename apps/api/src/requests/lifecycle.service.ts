@@ -77,19 +77,24 @@ export class LifecycleService {
       const from = formatHour(startAllowedFrom(ride.departureAt));
       throw new ConflictException(`Trop tôt : vous pourrez démarrer la course à partir de ${from}.`);
     }
+    // Une seule excursion à la fois : on ne démarre rien tant que la précédente n'est pas terminée.
+    const running = await this.prisma.rideRequest.count({
+      where: { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', id: { not: id } },
+    });
+    if (running) throw new ConflictException('Terminez d’abord votre excursion en cours.');
     await this.transition(id, { driverId, status: 'MATCHED' }, { status: 'IN_PROGRESS', startedAt: new Date() },
       'La course ne peut pas démarrer : elle n’est pas confirmée ou a déjà commencé.');
   }
 
   /** Excursion : le conducteur signale son arrivée sur place, le temps d'attente commence. */
   async arrive(id: string, driverId: string) {
-    await this.step(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: null }, { arrivedAt: new Date() },
+    await this.transition(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: null }, { arrivedAt: new Date() },
       'L’arrivée sur place ne peut pas être signalée : ce n’est pas une excursion en cours, ou elle est déjà signalée.');
   }
 
   /** Excursion : le conducteur repart avec le client vers le point de départ. */
   async startReturn(id: string, driverId: string) {
-    await this.step(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: { not: null }, returnStartedAt: null },
+    await this.transition(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: { not: null }, returnStartedAt: null },
       { returnStartedAt: new Date() }, 'Le retour ne peut pas commencer : signalez d’abord votre arrivée sur place.');
   }
 
@@ -164,19 +169,10 @@ export class LifecycleService {
 
   private async transition(
     id: string,
-    where: { driverId: string; status: 'MATCHED' | 'IN_PROGRESS' },
-    data: { status: 'IN_PROGRESS' | 'COMPLETED'; startedAt?: Date; completedAt?: Date } & Partial<typeof CLEAR_LOCATION>,
+    where: Prisma.RideRequestWhereInput,
+    data: Prisma.RideRequestUpdateManyMutationInput,
     conflictMessage: string,
   ) {
-    const exists = await this.prisma.rideRequest.count({ where: { id } });
-    if (!exists) throw new NotFoundException('Cette demande n’existe pas.');
-    const { count } = await this.prisma.rideRequest.updateMany({ where: { id, ...where }, data });
-    if (!count) throw new ConflictException(conflictMessage);
-    await this.notify(id);
-  }
-
-  /** Étape d'excursion : mise à jour conditionnelle, un double appui ne réécrit pas l'horodatage. */
-  private async step(id: string, where: Prisma.RideRequestWhereInput, data: Prisma.RideRequestUpdateManyMutationInput, conflictMessage: string) {
     const exists = await this.prisma.rideRequest.count({ where: { id } });
     if (!exists) throw new NotFoundException('Cette demande n’existe pas.');
     const { count } = await this.prisma.rideRequest.updateMany({ where: { id, ...where }, data });

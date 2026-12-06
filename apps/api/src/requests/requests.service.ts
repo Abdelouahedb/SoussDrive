@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { isInSoussMassaBounds, OUT_OF_REGION_MESSAGE, returnWindow, SocketEvent, type RideRequestDto } from '@soussdrive/shared';
+import { conflictsWithExcursion, isInSoussMassaBounds, OUT_OF_REGION_MESSAGE, returnWindow, SocketEvent, type RideRequestDto } from '@soussdrive/shared';
 import type { z } from 'zod';
 import type { createRequestSchema } from '@soussdrive/shared';
 import type { AuthUser } from '../common/auth.decorators.js';
@@ -145,7 +145,9 @@ export class RequestsService {
       orderBy: { departureAt: 'asc' },
       take: 50,
     });
-    const dtos = rows.map((r) => toRequest(r, driverId));
+    // Une excursion et une autre course qui se chevauchent ne vont pas ensemble : on retire ces demandes.
+    const busy = await this.prisma.rideRequest.findMany({ where: { driverId, status: { in: ['MATCHED', 'IN_PROGRESS'] } } });
+    const dtos = rows.filter((r) => !busy.some((b) => conflictsWithExcursion(r, b))).map((r) => toRequest(r, driverId));
 
     // Distance routière réelle entre le conducteur et le point de départ de chaque client.
     if (opts.lat !== undefined && opts.lng !== undefined && dtos.length) {

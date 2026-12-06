@@ -239,4 +239,59 @@ describe('Excursions aller-retour (e2e)', () => {
     expect(sent[0]![0]).not.toContain(client.user.id);
     spy.mockRestore();
   });
+
+  describe('Disponibilité du conducteur', () => {
+    it('bloque les courses qui chevauchent une excursion acceptée', async () => {
+      await excursion({ driverId: d1.user.id, status: 'MATCHED', departureAt: inHours(3), returnAt: inHours(9), durationMin: 50 });
+      const during = await ride(other.user.id, 'OPEN', inHours(5));
+      const res = await http().post(`/requests/${during.id}/offers`).set(auth(d1)).send({ priceMad: 30 }).expect(409);
+      expect(res.body.message).toMatch(/^Vous avez une excursion de \d\d:\d\d à \d\d:\d\d/);
+      const after = await ride(other.user.id, 'OPEN', inHours(11));
+      await http().post(`/requests/${after.id}/offers`).set(auth(d1)).send({ priceMad: 30 }).expect(201);
+      const feed = await http().get('/requests/feed').set(auth(d1)).expect(200);
+      expect(feed.body.map((r: { id: string }) => r.id)).not.toContain(during.id);
+      expect(feed.body.map((r: { id: string }) => r.id)).toContain(after.id);
+    });
+
+    it('bloque une excursion qui chevauche une course acceptée, mais pas deux allers simples', async () => {
+      await ride(other.user.id, 'MATCHED', inHours(4), { driverId: d2.user.id });
+      const exc = await excursion({ clientId: other.user.id, status: 'OPEN', departureAt: inHours(3), returnAt: inHours(8) });
+      const res = await http().post(`/requests/${exc.id}/offers`).set(auth(d2)).send({ priceMad: 200 }).expect(409);
+      expect(res.body.message).toMatch(/^Cette excursion chevauche votre course de/);
+      const near = await ride(other.user.id, 'OPEN', inHours(4.1));
+      await http().post(`/requests/${near.id}/offers`).set(auth(d2)).send({ priceMad: 30 }).expect(201);
+    });
+
+    it('compte la durée estimée des demandes publiées avant la migration', async () => {
+      // Excursion occupée de 29 h à 34 h 50 (départ − 1 h, retour + 50 min).
+      await excursion({ driverId: d1.user.id, status: 'MATCHED', departureAt: inHours(30), returnAt: inHours(34), durationMin: 50 });
+      // Sans durée enregistrée, 120 km comptent pour 2 h 24 : 27 h → 29 h 24, donc chevauchement.
+      const old = await ride(other.user.id, 'OPEN', inHours(27), { durationMin: null, distanceKm: 120 });
+      await http().post(`/requests/${old.id}/offers`).set(auth(d1)).send({ priceMad: 150 }).expect(409);
+      const earlier = await ride(other.user.id, 'OPEN', inHours(26), { durationMin: null, distanceKm: 120 }); // finit à 28 h 24
+      await http().post(`/requests/${earlier.id}/offers`).set(auth(d1)).send({ priceMad: 150 }).expect(201);
+    });
+
+    it('n’accepte qu’une des deux offres simultanées d’un même conducteur', async () => {
+      const e = await excursion({ clientId: a.user.id, status: 'OPEN', departureAt: inHours(3), returnAt: inHours(9), durationMin: 50 });
+      const c = await ride(b.user.id, 'OPEN', inHours(5));
+      const offerOnE = await http().post(`/requests/${e.id}/offers`).set(auth(d1)).send({ priceMad: 200 }).expect(201);
+      const offerOnC = await http().post(`/requests/${c.id}/offers`).set(auth(d1)).send({ priceMad: 30 }).expect(201);
+      const results = await Promise.allSettled([
+        http().post(`/offers/${offerOnE.body.id}/accept`).set(auth(a)),
+        http().post(`/offers/${offerOnC.body.id}/accept`).set(auth(b)),
+      ]);
+      const codes = results.map((r) => (r.status === 'fulfilled' ? r.value.status : 0)).sort((x, y) => x - y);
+      expect(codes).toEqual([204, 409]);
+    });
+
+    it('refuse de démarrer pendant une autre excursion en cours, puis libère le conducteur', async () => {
+      const exc = await excursion({ driverId: d1.user.id, status: 'IN_PROGRESS', departureAt: inHours(-1), returnAt: inHours(0.5) });
+      const next = await ride(other.user.id, 'MATCHED', inHours(0.2), { driverId: d1.user.id });
+      const res = await http().post(`/requests/${next.id}/start`).set(auth(d1)).expect(409);
+      expect(res.body.message).toBe('Terminez d’abord votre excursion en cours.');
+      await http().post(`/requests/${exc.id}/complete`).set(auth(d1)).expect(204);
+      await http().post(`/requests/${next.id}/start`).set(auth(d1)).expect(204);
+    });
+  });
 });
