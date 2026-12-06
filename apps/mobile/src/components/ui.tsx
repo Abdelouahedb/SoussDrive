@@ -163,15 +163,18 @@ export function Segmented<V extends string>({
   value,
   onChange,
   label,
+  hideLabel,
 }: {
   options: { value: V; label: string; icon?: IconName }[];
   value: V;
   onChange: (v: V) => void;
   label: string;
+  /** Libellé lu par les lecteurs d'écran seulement, quand les options parlent d'elles-mêmes. */
+  hideLabel?: boolean;
 }) {
   return (
     <View style={{ gap: space.xs }}>
-      <T variant="smallStrong">{label}</T>
+      {hideLabel ? null : <T variant="smallStrong">{label}</T>}
       <View style={styles.segmented} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {options.map((o) => {
           const active = o.value === value;

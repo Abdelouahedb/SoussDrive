@@ -8,7 +8,7 @@ import {
   type PointInput,
 } from '@soussdrive/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useCurrentLocation } from '@/hooks/use-location';
@@ -33,6 +33,7 @@ const reverse = (lat: number, lng: number) =>
 /**
  * Champ de lieu : liste des villes du Souss, recherche d'adresses (OpenStreetMap),
  * position actuelle ou point choisi directement sur la carte.
+ * Avec `trigger`, l'écran dessine lui-même ce qui ouvre la recherche (une ligne de texte, par exemple).
  */
 export function PlaceField({
   label,
@@ -41,6 +42,7 @@ export function PlaceField({
   icon,
   exclude,
   error,
+  trigger,
 }: {
   label: string;
   value: PointInput | null;
@@ -48,6 +50,7 @@ export function PlaceField({
   icon: IconName;
   exclude?: string;
   error?: string;
+  trigger?: (open: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('list');
@@ -63,23 +66,27 @@ export function PlaceField({
 
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label} : ${value?.label ?? 'non choisi'}`}
-        onPress={() => setOpen(true)}
-        style={[styles.field, error ? { borderColor: colors.pomegranate } : null]}
-      >
-        <Ionicons name={icon} size={20} color={colors.ink} />
-        <View style={{ flex: 1 }}>
-          <T variant="caption" color={colors.stone}>
-            {label}
-          </T>
-          <T variant="bodyStrong" color={value ? colors.ink : colors.stoneLight} numberOfLines={2}>
-            {value?.label ?? 'Choisir un lieu'}
-          </T>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.stoneLight} />
-      </Pressable>
+      {trigger ? (
+        trigger(() => setOpen(true))
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label} : ${value?.label ?? 'non choisi'}`}
+          onPress={() => setOpen(true)}
+          style={[styles.field, error ? { borderColor: colors.pomegranate } : null]}
+        >
+          <Ionicons name={icon} size={20} color={colors.ink} />
+          <View style={{ flex: 1 }}>
+            <T variant="caption" color={colors.stone}>
+              {label}
+            </T>
+            <T variant="bodyStrong" color={value ? colors.ink : colors.stoneLight} numberOfLines={2}>
+              {value?.label ?? 'Choisir un lieu'}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.stoneLight} />
+        </Pressable>
+      )}
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       <Modal visible={open} animationType="slide" onRequestClose={close} statusBarTranslucent>

@@ -81,6 +81,8 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={role === 'CLIENT'}>
         <Stack.Screen name="client" options={{ headerShown: false }} />
+        {/* La photo du lieu monte jusqu'en haut de l'écran, avec son propre bouton retour. */}
+        <Stack.Screen name="spot/[id]" options={{ headerShown: false, title: 'Découvrir' }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'DRIVER'}>
         <Stack.Screen name="driver" options={{ headerShown: false }} />

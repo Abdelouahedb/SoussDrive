@@ -15,6 +15,8 @@ import type {
   ReviewDto,
   RideRequestDto,
   RouteDto,
+  SpotDetailDto,
+  SpotListDto,
   TopUpInput,
   WalletDto,
 } from '@soussdrive/shared';
@@ -118,6 +120,45 @@ export const useRoute = (from: Pt | null | undefined, to: Pt | null | undefined)
     enabled: !!from && !!to,
     staleTime: 30 * 60_000,
   });
+
+/** Arrondi à ~100 m, comme l'API pour son cache des distances : la position bouge sans relancer la requête. */
+const near = (n: number | undefined) => n?.toFixed(3);
+
+/**
+ * Lieux à découvrir, avec distance et prix minimum depuis `lat`/`lng`
+ * (sans position, ou hors de la région : depuis le centre d'Agadir, `origin.isDefault`).
+ */
+export const useSpots = (q: { lat?: number; lng?: number; sort: 'popular' | 'near' }, enabled = true) => {
+  const lat = near(q.lat);
+  const lng = near(q.lng);
+  return useQuery({
+    queryKey: ['spots', 'list', q.sort, lat, lng],
+    queryFn: () => {
+      const qs = new URLSearchParams({ sort: q.sort });
+      if (lat !== undefined && lng !== undefined) {
+        qs.set('lat', lat);
+        qs.set('lng', lng);
+      }
+      return api<SpotListDto>(`/spots?${qs.toString()}`);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  });
+};
+
+/** Un lieu, avec ses deux prix minimum depuis `origin` (null : depuis le centre d'Agadir). */
+export const useSpot = (id: string, origin: { lat: number; lng: number } | null) => {
+  const lat = near(origin?.lat);
+  const lng = near(origin?.lng);
+  return useQuery({
+    queryKey: ['spots', 'detail', id, lat, lng],
+    queryFn: () =>
+      api<SpotDetailDto>(`/spots/${id}${lat !== undefined && lng !== undefined ? `?lat=${lat}&lng=${lng}` : ''}`),
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+  });
+};
 
 export const usePricingSettings = () =>
   useQuery({ queryKey: ['pricing-settings'], queryFn: () => api<PricingSettings>('/pricing/settings') });
