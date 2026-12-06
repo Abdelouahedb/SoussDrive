@@ -108,6 +108,8 @@ export class SpotsService {
     if (hit && now - hit.at < CACHE_TTL_MS && spots.every((s) => hit.legs.has(s.id))) return hit.legs;
     const legs = await this.routing.fromOneToMany(origin, spots);
     const map = new Map(spots.map((s, i) => [s.id, legs[i]!]));
+    // Une distance estimée (OSRM indisponible) ne doit pas rester 10 minutes en mémoire.
+    if (legs.some((l) => l.source === 'estimate')) return map;
     if (this.cache.size > 200) this.cache.clear();
     this.cache.set(key, { at: now, legs: map });
     return map;

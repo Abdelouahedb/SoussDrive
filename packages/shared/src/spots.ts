@@ -47,3 +47,45 @@ export interface SpotDetailDto extends SpotCardDto {
   roundTripMinMad: number;
   origin: SpotOriginDto;
 }
+
+const spotText = (min: number, max: number) => z.string().trim().min(min).max(max);
+
+/** Lieu saisi par l'administrateur ; masqué tant qu'il n'est pas publié. */
+const spotFields = z.object({
+  name: spotText(2, 60),
+  city: spotText(2, 60),
+  province: z.enum(SOUSS_PROVINCES),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  crowdNote: spotText(10, 160),
+  description: spotText(20, 600),
+  published: z.boolean(),
+});
+
+export const spotInputSchema = spotFields.extend({ published: z.boolean().default(false) });
+export type SpotInput = z.output<typeof spotInputSchema>;
+
+/** Sans valeur par défaut : un champ absent ne change pas (publié reste publié). */
+export const spotUpdateSchema = spotFields.partial();
+export type SpotUpdate = z.output<typeof spotUpdateSchema>;
+
+/** Liste complète des identifiants, dans le nouvel ordre. */
+export const idOrderSchema = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
+
+export const photoCreditSchema = z.object({ credit: z.string().trim().max(200).optional() });
+
+export interface AdminSpotDto {
+  id: string;
+  name: string;
+  city: string;
+  province: string;
+  lat: number;
+  lng: number;
+  crowdNote: string;
+  description: string;
+  rank: number;
+  published: boolean;
+  /** Dans l'ordre d'affichage : la première est la couverture. `url` est la version 800 px. */
+  photos: { id: string; url: string; credit: string | null; position: number }[];
+  updatedAt: string;
+}
