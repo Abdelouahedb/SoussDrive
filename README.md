@@ -6,9 +6,17 @@ Le passager publie son trajet et **fixe son prix**, sans descendre sous un minim
 
 L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publication des demandes y sont limitées, et le serveur refuse toute demande hors de la région.
 
+| | |
+|---|---|
+| **Rôles** | passager (client), conducteur, administrateur |
+| **App** | React Native + Expo SDK 58 (iOS, Android, web) |
+| **API** | NestJS 12 + PostgreSQL 17 (Prisma 7), temps réel avec Socket.IO |
+| **Démarrage rapide** | `pnpm install` → `pnpm db:up` → `pnpm api` + `pnpm mobile` ([détails](#démarrer-en-local)) |
+
 ## Sommaire
 
 - [Fonctionnalités](#fonctionnalités)
+- [Architecture](#architecture)
 - [Parcours d'une course](#parcours-dune-course)
 - [Démarrer en local](#démarrer-en-local)
 - [Essayer l'app sur un téléphone](#essayer-lapp-sur-un-téléphone)
@@ -16,6 +24,8 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 - [Vérification du permis et du visage](#vérification-du-permis-et-du-visage)
 - [Solde prépayé et commission](#solde-prépayé-et-commission)
 - [Prix minimum](#prix-minimum)
+- [Modèle de données](#modèle-de-données)
+- [Diagrammes de conception](#diagrammes-de-conception)
 - [Commandes utiles](#commandes-utiles)
 - [Tests](#tests)
 - [Dépannage](#dépannage)
@@ -47,16 +57,94 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 
 **Pour tous** : compte par numéro de téléphone et mot de passe, e-mail vérifiable par code, bandeau de notification à l'arrivée d'un message, notifications push (voir [Notes pour les développeurs](#notes-pour-les-développeurs)).
 
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Phone["Téléphone (Expo Go) ou navigateur"]
+        App["App Expo<br/>React Native · Expo Router<br/>TanStack Query"]
+    end
+
+    subgraph Server["Ordinateur / serveur"]
+        API["API NestJS<br/>REST + Socket.IO"]
+        Face["Moteur de visage<br/>OpenCV.js · YuNet + SFace"]
+        Files[("uploads/<br/>permis, selfies, médias")]
+        DB[("PostgreSQL 17<br/>Prisma")]
+        Mail["Mailpit / SMTP"]
+    end
+
+    subgraph Web["Services en ligne"]
+        OSM["OpenStreetMap<br/>tuiles de carte"]
+        OSRM["OSRM<br/>itinéraires, distances"]
+        Nom["Nominatim<br/>adresses"]
+        Push["Expo Push"]
+    end
+
+    Shared["packages/shared<br/>prix, solde, schémas Zod"]
+
+    App -- "HTTP (JWT)" --> API
+    App <-- "temps réel" --> API
+    App -- "carte Leaflet" --> OSM
+    API --> DB
+    API --> Files
+    API --> Face
+    API --> Mail
+    API --> OSRM
+    API --> Nom
+    API --> Push
+    Shared -.-> App
+    Shared -.-> API
+```
+
+L'app ne parle qu'à l'API (et aux tuiles OpenStreetMap pour l'affichage de la carte). L'API recalcule toujours les prix et vérifie la région : les règles communes sont dans `packages/shared`, utilisé des deux côtés.
+
 ## Parcours d'une course
 
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> OPEN: le client publie<br/>(prix ≥ minimum carburant)
+    OPEN --> MATCHED: le client accepte une offre
+    MATCHED --> OPEN: le conducteur se désiste
+    MATCHED --> IN_PROGRESS: « Démarrer la course »
+    IN_PROGRESS --> COMPLETED: « Terminer la course »
+    COMPLETED --> CONFIRMED: le client confirme l'arrivée<br/>(ou automatiquement après 24 h)
+    OPEN --> CANCELLED: le client annule
+    MATCHED --> CANCELLED: le client annule
+    OPEN --> EXPIRED: 1 h après le départ prévu
+    MATCHED --> EXPIRED: 6 h sans démarrage
+    CONFIRMED --> [*]
+    CANCELLED --> [*]
+    EXPIRED --> [*]
 ```
-Client publie (prix ≥ minimum carburant)        OPEN
-  └─ Conducteurs : accepter / contre-offre / refuser
-Client accepte une offre                        MATCHED   → appel, SMS, messagerie
-Conducteur « Démarrer la course »               IN_PROGRESS
-Conducteur « Terminer la course »               COMPLETED
-Client « Confirmer l'arrivée »                  CONFIRMED → commission prélevée + notation mutuelle
-(OPEN ou MATCHED → CANCELLED si le client annule ; MATCHED → OPEN si le conducteur se désiste)
+
+Le même parcours, vu par les participants :
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Passager
+    participant API as API SoussDrive
+    actor D as Conducteur
+
+    C->>API: POST /requests (trajet, heure, prix)
+    API->>API: vérifie la région et le prix minimum
+    API-->>D: nouvelle demande (temps réel)
+    D->>API: POST /requests/:id/offers (accepte ou propose plus)
+    API-->>C: nouvelle offre (temps réel)
+    C->>API: POST /offers/:id/accept
+    API-->>D: offre retenue · MATCHED
+    Note over C,D: appel, SMS, messagerie (texte, photo, vidéo, position)
+    D->>API: POST /requests/:id/start · IN_PROGRESS
+    loop pendant la course
+        D->>API: POST /requests/:id/location
+        API-->>C: position du conducteur
+    end
+    D->>API: POST /requests/:id/complete · COMPLETED
+    C->>API: POST /requests/:id/confirm · CONFIRMED
+    API->>API: commission prélevée sur le solde du conducteur
+    C->>API: note le conducteur
+    D->>API: note le passager
 ```
 
 - Le conducteur peut démarrer au plus tôt 1 h avant l'heure de départ prévue.
@@ -150,6 +238,18 @@ Un conducteur ne peut pas répondre aux demandes tant que son permis n'est pas v
 
 4. **Décision de l'admin** : il valide, ou refuse avec l'un des trois motifs (photo floue ou illisible, le visage ne correspond pas, permis non valable). Le conducteur voit le motif dans son profil et peut refaire la vérification.
 
+```mermaid
+flowchart TD
+    A["Conducteur : recto, verso, selfie"] --> B{"Visage trouvé<br/>sur le selfie ?"}
+    B -- "non, ou deux personnes" --> R1["Refus immédiat<br/>message sous l'étape 3"]
+    B -- oui --> C["Comparaison selfie ↔ recto<br/>(YuNet + SFace)"]
+    C --> P["Statut PENDING<br/>indice de ressemblance enregistré"]
+    P --> Adm{"Décision de l'admin"}
+    Adm -- valide --> OK["APPROVED<br/>le conducteur peut faire des offres"]
+    Adm -- refuse avec un motif --> KO["REJECTED<br/>le conducteur peut renvoyer"]
+    KO --> A
+```
+
 **Comment ça marche.** L'API utilise OpenCV.js (`@techstark/opencv-js`, installé par `pnpm install`, sans rien d'autre à installer) avec deux modèles : **YuNet** trouve les visages, **SFace** calcule une empreinte de chaque visage, puis les deux empreintes sont comparées. Les photos sont redressées (orientation EXIF) et réduites avec sharp ; les visages sont cherchés sur plusieurs tailles d'image, pour accepter aussi bien un selfie pris de près qu'une carte photographiée de loin. L'analyse rend la main au serveur entre ses étapes, qui continue de répondre pendant ce temps.
 
 **Les modèles** viennent de huggingface.co/opencv. `pnpm --filter api models:download` vérifie leur empreinte SHA-256 et les range dans `apps/api/models/`, ignoré par git. Sans eux, l'API démarre quand même : les conducteurs peuvent envoyer leur permis, mais l'admin voit « Indice non calculé ».
@@ -182,6 +282,116 @@ prix minimum   = max(prix plancher, arrondi supérieur(coût carburant × coeffi
 Le passager choisit son prix avec un curseur, au dirham près, entre le minimum et le double du minimum (les boutons − / + permettent d'aller au-delà). La barre a trois zones : rouge clair (proche du minimum), orange (prix correct), vert (prix attractif).
 
 Voiture : gasoil, 6,5 L/100 km. Moto : essence, 3 L/100 km. Coefficient : 1,3. Commission : 10 %. L'administrateur modifie toutes ces valeurs dans l'onglet **Tarifs**, car le prix du carburant change souvent au Maroc. Le serveur recalcule toujours le minimum : l'app se contente de l'afficher.
+
+## Modèle de données
+
+Généré à partir de `apps/api/prisma/schema.prisma` (champs principaux seulement).
+
+```mermaid
+erDiagram
+    User ||--o| DriverProfile : "conducteur"
+    User ||--o{ RideRequest : "publie (client)"
+    User |o--o{ RideRequest : "conduit"
+    RideRequest ||--o{ Offer : "reçoit"
+    User ||--o{ Offer : "propose"
+    RideRequest |o--o| Offer : "offre retenue"
+    RideRequest ||--o{ Message : "messagerie"
+    RideRequest ||--o{ Review : "notes"
+    RideRequest ||--o| Commission : "commission"
+    DriverProfile ||--o{ WalletEntry : "mouvements"
+    Commission |o--o| WalletEntry : "prélèvement"
+    User ||--o{ PushToken : "appareils"
+    RideRequest ||--o{ Dismissal : "refusée par"
+
+    User {
+        uuid id PK
+        string fullName
+        string phone UK
+        string email UK
+        Role role "CLIENT, DRIVER, ADMIN"
+        bool isActive
+        float ratingAvg
+    }
+    DriverProfile {
+        uuid userId PK
+        VehicleType vehicleType "CAR, MOTO"
+        string plate
+        int seats
+        LicenseStatus licenseStatus
+        float faceSimilarity
+        int balanceCentimes
+    }
+    RideRequest {
+        uuid id PK
+        uuid clientId FK
+        uuid driverId FK
+        uuid acceptedOfferId FK
+        datetime departureAt
+        float distanceKm
+        int minPriceMad
+        int priceMad
+        int finalPriceMad
+        RequestStatus status
+    }
+    Offer {
+        uuid id PK
+        uuid requestId FK
+        uuid driverId FK
+        int priceMad
+        OfferStatus status
+    }
+    Message {
+        uuid id PK
+        MessageKind kind "TEXT, IMAGE, VIDEO, LOCATION"
+        string body
+    }
+    Review {
+        uuid id PK
+        uuid authorId FK
+        uuid targetId FK
+        int stars
+    }
+    Commission {
+        uuid id PK
+        float amountMad
+        float rate
+    }
+    WalletEntry {
+        uuid id PK
+        WalletEntryKind kind
+        int amountCentimes
+        int balanceAfterCentimes
+    }
+    PushToken {
+        string token PK
+    }
+    Dismissal {
+        uuid requestId PK
+        uuid driverId PK
+    }
+```
+
+Les paramètres de prix (carburant, consommations, coefficient, commission) sont dans une table `Settings` à une seule ligne, modifiée par l'admin.
+
+## Diagrammes de conception
+
+Diagrammes UML réalisés en phase de conception, avant le code. Ils gardent le vocabulaire du cahier des charges (*DemandeTrajet*, *Proposition*, *Course*) ; dans le code, ces notions s'appellent `RideRequest`, `Offer` et les statuts de la demande. Les sources sont dans [`docs/diagrams`](docs/diagrams).
+
+<details>
+<summary><strong>Diagramme de cas d'utilisation</strong></summary>
+
+![Diagramme de cas d'utilisation](docs/diagrams/soussdrive-use-cases.png)
+
+Source : [`soussdrive-use-cases.puml`](docs/diagrams/soussdrive-use-cases.puml) (PlantUML), aussi en [SVG](docs/diagrams/soussdrive-use-cases.svg).
+</details>
+
+<details>
+<summary><strong>Diagramme de classes</strong> (demande → proposition → course → avis)</summary>
+
+![Diagramme de classes](docs/diagrams/soussdrive-marketplace-classes.png)
+
+Source : [`soussdrive-marketplace-classes.drawio`](docs/diagrams/soussdrive-marketplace-classes.drawio) (draw.io), aussi en [SVG](docs/diagrams/soussdrive-marketplace-classes.svg). Une première proposition, fondée sur des trajets publiés par les conducteurs et des réservations de places, est gardée dans [`soussdrive-class-diagram.puml`](docs/diagrams/soussdrive-class-diagram.puml) et [`.mmd`](docs/diagrams/soussdrive-class-diagram.mmd) ; le projet a ensuite retenu le modèle où le passager publie sa demande.
+</details>
 
 ## Commandes utiles
 
@@ -253,7 +463,7 @@ apps/
 packages/
   shared/     règles métier communes à l'API et à l'app
 scripts/      share.ps1 (partage par Internet)
-docs/         diagrammes UML, conceptions et plans
+docs/         diagrammes UML (diagrams/), conceptions et plans (superpowers/), backlog Taiga (taiga/)
 ```
 
 ## Notes pour les développeurs
