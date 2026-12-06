@@ -1,8 +1,51 @@
 # SoussDrive
 
-Application mobile de covoiturage pour la région Souss-Massa (projet ENSIASD Taroudant). Elle ne fonctionne que dans cette région : recherche de lieux, carte et publication des demandes y sont limitées.
+Application mobile de covoiturage pour la région **Souss-Massa**, réalisée dans le cadre d'un projet à l'ENSIASD Taroudant.
 
-Le passager publie son trajet et **fixe son prix**. Ce prix ne peut pas descendre sous un **minimum calculé à partir du prix du carburant**, pour que le conducteur gagne toujours quelque chose. Les conducteurs consultent les demandes, puis acceptent le prix, proposent plus ou refusent. Le client choisit une offre. Ensuite, les deux peuvent s'appeler ou s'écrire. Le conducteur démarre puis termine la course, le client confirme l'arrivée, chacun note l'autre. La course se paie en espèces ; la commission de SoussDrive est prélevée automatiquement sur le **solde prépayé** du conducteur, qu'il recharge par un paiement simulé (mode démo, aucun argent n'est débité).
+Le passager publie son trajet et **fixe son prix**, sans descendre sous un minimum calculé à partir du prix du carburant. Les conducteurs acceptent ce prix, proposent plus ou refusent ; le passager choisit son conducteur. La course se paie en espèces, et la commission de SoussDrive est prélevée sur le **solde prépayé** du conducteur. Avant de travailler, chaque conducteur fait vérifier son **permis** : recto, verso et selfie, comparés par un moteur de reconnaissance du visage (OpenCV).
+
+L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publication des demandes y sont limitées, et le serveur refuse toute demande hors de la région.
+
+## Sommaire
+
+- [Fonctionnalités](#fonctionnalités)
+- [Parcours d'une course](#parcours-dune-course)
+- [Démarrer en local](#démarrer-en-local)
+- [Essayer l'app sur un téléphone](#essayer-lapp-sur-un-téléphone)
+- [Comptes de démonstration](#comptes-de-démonstration)
+- [Vérification du permis et du visage](#vérification-du-permis-et-du-visage)
+- [Solde prépayé et commission](#solde-prépayé-et-commission)
+- [Prix minimum](#prix-minimum)
+- [Commandes utiles](#commandes-utiles)
+- [Tests](#tests)
+- [Dépannage](#dépannage)
+- [Stack technique et structure](#stack-technique-et-structure)
+- [Notes pour les développeurs](#notes-pour-les-développeurs)
+- [Correspondance avec le cahier des charges](#correspondance-avec-le-cahier-des-charges)
+- [Pas encore fait](#pas-encore-fait)
+
+## Fonctionnalités
+
+**Passager**
+- Choix du départ et de l'arrivée sur la carte ou par adresse, avec l'itinéraire réel et sa distance.
+- Prix fixé avec un curseur au dirham près, jamais sous le minimum carburant ; jour et heure de départ au choix.
+- Offres des conducteurs en temps réel, profil et notes de chacun, choix d'une offre.
+- Appel, SMS et messagerie (texte, photo, vidéo, position) avec le conducteur choisi.
+- Position du conducteur en direct pendant la course, confirmation de l'arrivée, note du conducteur.
+
+**Conducteur**
+- Fil des demandes proches, avec la distance jusqu'au passager ; accepter, proposer plus ou refuser.
+- Démarrer puis terminer la course, noter le passager.
+- Vérification du permis depuis l'app : recto, verso et selfie, pris à l'appareil photo ou dans la galerie.
+- Solde prépayé : recharge simulée, historique des mouvements, alerte quand le solde est bas.
+
+**Administrateur**
+- Statistiques, gestion des utilisateurs (activer ou désactiver un compte).
+- Carte « Permis à vérifier » : les trois photos, l'indice de ressemblance du visage, puis validation ou refus avec un motif.
+- Tarifs : prix du carburant, consommations, coefficient, commission.
+- Soldes des conducteurs : liste, historique, crédit ou débit manuel avec un motif.
+
+**Pour tous** : compte par numéro de téléphone et mot de passe, e-mail vérifiable par code, bandeau de notification à l'arrivée d'un message, notifications push (voir [Notes pour les développeurs](#notes-pour-les-développeurs)).
 
 ## Parcours d'une course
 
@@ -12,104 +55,73 @@ Client publie (prix ≥ minimum carburant)        OPEN
 Client accepte une offre                        MATCHED   → appel, SMS, messagerie
 Conducteur « Démarrer la course »               IN_PROGRESS
 Conducteur « Terminer la course »               COMPLETED
-Client « Confirmer l'arrivée »                  CONFIRMED → commission + notation mutuelle
+Client « Confirmer l'arrivée »                  CONFIRMED → commission prélevée + notation mutuelle
 (OPEN ou MATCHED → CANCELLED si le client annule ; MATCHED → OPEN si le conducteur se désiste)
 ```
 
-## Stack technique
-
-| Couche | Choix |
-|---|---|
-| Application mobile | React Native + **Expo SDK 58**, Expo Router, TypeScript |
-| Navigation | Sur iOS, la barre d'onglets native du système (`expo-router/native-tabs`), en Liquid Glass à partir d'iOS 26 ; sur Android et le web, une barre maison |
-| Données côté app | TanStack Query + Socket.IO (mises à jour en temps réel) |
-| API | **NestJS 12** (ESM), validation Zod, JWT (accès + rafraîchissement), argon2 |
-| Base de données | **PostgreSQL 17** + Prisma 7 |
-| Cartes et distances | Leaflet + OpenStreetMap dans un DOM component Expo (marche dans Expo Go et sur le web, sans clé API), OSRM pour les itinéraires et distances réelles, Nominatim pour les adresses, expo-location pour la position |
-| Code partagé | `packages/shared` : règles de prix, schémas, types, lieux du Souss |
-| Tests | Vitest (unitaires + parcours complet contre une vraie base) |
-| Police | Uber Move Medium et Bold (`apps/mobile/assets/fonts`) |
-
-> Uber Move est une police de MCKL « licensed exclusively to Uber ». Elle est utilisée ici pour le projet scolaire, dans un dépôt privé. Avant toute publication (store, dépôt public), remplacez-la par une police libre en modifiant `apps/mobile/src/theme/tokens.ts` et `apps/mobile/src/app/_layout.tsx`.
-
-> **Correctif Expo :** `patches/expo@58.0.26.patch` corrige l'erreur « Unable to find the 'DomWebView' view » qu'Expo SDK 58 affiche sur iOS à l'ouverture d'une carte (bugs [expo/expo#52503](https://github.com/expo/expo/issues/52503) et [#54028](https://github.com/expo/expo/issues/54028)). pnpm l'applique tout seul à chaque `pnpm install`. Il ne vaut que pour expo 58.0.26 : à supprimer (ainsi que `patchedDependencies` dans `pnpm-workspace.yaml`) quand Expo publiera la correction.
-
-## Structure
-
-```
-apps/
-  api/        API NestJS (prisma/ = schéma, migrations, données de démo)
-  mobile/     Application Expo (src/app = écrans, src/components = interface)
-packages/
-  shared/     Règles métier communes à l'API et à l'app
-docs/         Diagrammes UML
-```
+- Le conducteur peut démarrer au plus tôt 1 h avant l'heure de départ prévue.
+- Une demande sans conducteur expire 1 h après l'heure de départ ; une course acceptée mais jamais démarrée, 6 h après.
+- Sans réponse du client, l'arrivée signalée par le conducteur est confirmée automatiquement au bout de 24 h.
 
 ## Démarrer en local
 
-Prérequis : Node.js 22 ou plus, pnpm 10, Docker Desktop.
+**Prérequis** : Node.js 22 ou plus, pnpm 10, Docker Desktop (lancé).
 
 ```powershell
-pnpm install
-pnpm db:up                                   # PostgreSQL (port 5433) + Mailpit (e-mails, port 8025)
+pnpm install                                   # dépendances, package partagé, correctif Expo
+pnpm db:up                                     # PostgreSQL (port 5433) + Mailpit (e-mails, port 8025)
 Copy-Item apps/api/.env.example apps/api/.env  # puis changez les secrets JWT
-pnpm --filter api exec prisma migrate deploy
-pnpm --filter api db:seed                    # comptes et demandes de démonstration
-pnpm --filter api models:download            # modèles OpenCV de vérification du visage (39 Mo, une seule fois)
-pnpm api                                     # API sur http://localhost:3000
-pnpm mobile                                  # Expo : scannez le QR code avec Expo Go
+pnpm --filter api exec prisma migrate deploy   # crée les tables
+pnpm --filter api db:seed                      # comptes et demandes de démonstration
+pnpm --filter api models:download              # modèles de visage OpenCV (39 Mo, une seule fois)
+pnpm api                                       # API sur http://localhost:3000
+pnpm mobile                                    # Expo : scannez le QR code avec Expo Go
 ```
 
-Les modèles (YuNet pour trouver les visages, SFace pour les comparer) viennent de huggingface.co/opencv ; le script vérifie leur empreinte SHA-256 et les range dans `apps/api/models/`, ignoré par git. Sans eux, l'API démarre quand même : les conducteurs peuvent envoyer leur permis, mais l'admin voit « Indice non calculé » à la place de l'indice de ressemblance.
+`pnpm api` et `pnpm mobile` restent ouverts : lancez-les dans deux terminaux. Pour essayer l'app dans un navigateur : `pnpm --filter mobile exec expo start --web`.
 
-Le téléphone et l'ordinateur doivent être sur le même Wi-Fi : l'app trouve l'API toute seule à l'adresse de l'ordinateur, sur le port 3000. Sinon, définissez `EXPO_PUBLIC_API_URL` dans `apps/mobile/.env`.
+### Après un `git pull`
 
-Pour tester dans un navigateur : `pnpm --filter mobile exec expo start --web`.
+```powershell
+pnpm install                                   # nouvelles dépendances
+pnpm --filter api exec prisma migrate deploy   # nouvelles migrations
+pnpm --filter api models:download              # modèles manquants (ceux présents ne sont pas retéléchargés)
+pnpm --filter mobile exec expo start -c        # Expo avec un cache vidé
+```
 
-### Partager l'app par Internet
+Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-les dans `apps/api/.env`. Relancer le seed est sans danger : il ne recrée que ce qui manque et ne touche jamais un solde existant.
 
-Pour que des amis essaient l'app sur leur téléphone, où qu'ils soient, pendant que votre ordinateur la fait tourner :
+## Essayer l'app sur un téléphone
+
+Installez **Expo Go** sur le téléphone (App Store ou Play Store).
+
+### Sur le même Wi-Fi
+
+Lancez `pnpm api` et `pnpm mobile`, puis scannez le QR code : avec l'appareil photo sur iPhone, depuis Expo Go sur Android. L'app trouve l'API toute seule, à l'adresse de l'ordinateur sur le port 3000.
+
+- Le téléphone et l'ordinateur doivent être sur **le même réseau Wi-Fi** (pas en 4G).
+- Si l'ordinateur **change de réseau Wi-Fi**, son adresse change : arrêtez Expo (Ctrl+C), relancez `pnpm mobile`, fermez complètement Expo Go et scannez le nouveau QR code.
+- Pour imposer une autre adresse d'API, définissez `EXPO_PUBLIC_API_URL` dans `apps/mobile/.env`.
+
+### Par Internet, avec des amis : `pnpm share`
+
+Pour que d'autres personnes essaient l'app sur leur téléphone, où qu'elles soient, pendant que votre ordinateur la fait tourner :
 
 ```powershell
 pnpm share
 ```
 
-La commande lance la base et l'API si besoin, ouvre deux tunnels Cloudflare gratuits (l'un vers l'API, l'autre vers Expo), puis démarre Expo. Elle affiche un lien `exps://…trycloudflare.com` et un QR code : vos amis l'ouvrent dans Expo Go. **Ctrl+C** ferme tout.
+La commande lance la base et l'API si besoin, ouvre deux tunnels Cloudflare gratuits (l'un vers l'API, l'autre vers Expo), attend que leurs adresses soient connues sur Internet, puis démarre Expo. Après environ une minute, elle affiche un lien `exps://…trycloudflare.com` et un QR code : vos amis l'ouvrent dans Expo Go, en Wi-Fi ou en 4G. **Ctrl+C** ferme tout, et le lien cesse de marcher.
 
-- Il faut [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (`winget install --id Cloudflare.cloudflared`) ; aucun compte n'est nécessaire. Le script est pour Windows.
-- Le lien change à chaque lancement : renvoyez le nouveau.
+- Il faut [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (`winget install --id Cloudflare.cloudflared`). Aucun compte n'est nécessaire. Le script est pour Windows.
+- Le lien change à chaque lancement : renvoyez le nouveau. Une adresse fixe demanderait un compte Cloudflare et un nom de domaine.
 - Fermez d'abord tout autre Expo : le port 8081 doit être libre.
-- Pendant le partage, toute personne qui a le lien peut ouvrir l'app, y compris les comptes de démonstration et leur connexion rapide (admin compris). Ne le donnez qu'à des personnes de confiance et arrêtez le partage après.
+- L'ordinateur doit rester allumé, avec la fenêtre ouverte.
+- **Sécurité** : pendant le partage, toute personne qui a le lien peut ouvrir l'app, y compris les comptes de démonstration et leur connexion rapide, **admin compris**, qui voit les photos de permis envoyées. Ne donnez le lien qu'à des personnes de confiance et arrêtez le partage après.
 
-### Après un `git pull`
+## Comptes de démonstration
 
-```powershell
-pnpm install                                 # nouvelles dépendances, package partagé reconstruit, patch Expo
-pnpm --filter api exec prisma migrate deploy # nouvelles migrations de la base
-pnpm --filter api models:download            # modèles de visage manquants (ceux déjà présents ne sont pas retéléchargés)
-pnpm --filter mobile exec expo start -c      # relancer Expo en vidant son cache
-```
-
-Relancer le seed (`pnpm --filter api db:seed`) est sans danger : il ne recrée que ce qui manque et ne modifie jamais un solde existant ; il ne crédite les 100 MAD de Hassan et les 5 MAD de Brahim que si le conducteur n'a encore aucun mouvement.
-
-Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-les dans votre `apps/api/.env`.
-
-### E-mails en développement
-
-Les e-mails (codes de vérification) n'arrivent pas dans une vraie boîte : Mailpit les capture et les affiche sur http://localhost:8025. En production, renseignez un vrai serveur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) dans `apps/api/.env`.
-
-### Notifications de messages
-
-- **Bandeau dans l'app** : quand un message arrive et qu'on n'est pas dans la conversation, un bandeau descend en haut de l'écran (nom, aperçu) ; le toucher ouvre la conversation. Fonctionne partout, y compris dans Expo Go et sur le web.
-- **Notifications push** (app fermée ou en arrière-plan) : tout est prêt côté serveur (`apps/api/src/push`) et côté app (`providers/notifications.tsx`), mais Expo ne délivre de jeton qu'à un projet lié à son compte. Pour les activer :
-  1. dans `apps/mobile`, `npx eas-cli@latest init` (crée le projet et ajoute `extra.eas.projectId` dans `app.json`) ;
-  2. sur **iPhone**, elles marchent ensuite dans Expo Go ; sur **Android**, il faut un *development build* (`npx eas-cli@latest build --profile development`), Expo Go ne les reçoit plus depuis le SDK 53.
-
-  Sans `projectId`, l'app ne demande rien et garde seulement le bandeau. À la déconnexion, le jeton de l'appareil est retiré du compte.
-
-### Comptes de démonstration
-
-Mot de passe commun : `soussdrive123` (défini dans `apps/api/prisma/seed.ts`, pour le développement uniquement).
+En développement, l'écran de connexion propose une **connexion rapide** à chacun de ces comptes. Mot de passe commun : `soussdrive123` (défini dans `apps/api/prisma/seed.ts`, pour le développement uniquement).
 
 | Rôle | Téléphone | Remarque |
 |---|---|---|
@@ -118,9 +130,47 @@ Mot de passe commun : `soussdrive123` (défini dans `apps/api/prisma/seed.ts`, p
 | Client | 06 00 00 00 03 | Youssef |
 | Conducteur | 06 00 00 00 10 | Hassan, voiture, permis vérifié, solde de 100 MAD |
 | Conducteur | 06 00 00 00 11 | Brahim, moto, permis vérifié, solde de 5 MAD |
-| Conducteur | 06 00 00 00 12 | Karim, permis non envoyé, solde de 0 MAD |
+| Conducteur | 06 00 00 00 12 | Karim, permis non envoyé, solde de 0 MAD : pour essayer la vérification du permis |
 
-Ces soldes valent pour une base neuve. Sur une base existante, la migration transforme les commissions impayées en solde d'ouverture : un conducteur peut donc démarrer avec un solde négatif.
+Ces soldes valent pour une base neuve. Sur une base plus ancienne, la migration du solde prépayé transforme les commissions impayées en solde d'ouverture : un conducteur peut donc démarrer avec un solde négatif.
+
+## Vérification du permis et du visage
+
+Un conducteur ne peut pas répondre aux demandes tant que son permis n'est pas vérifié.
+
+1. **Envoi** (écran « Vérifier mon permis ») : recto et verso du permis, puis un selfie. L'app réduit chaque photo à 1600 px et la convertit en JPEG.
+2. **Contrôle immédiat** : le serveur cherche les visages. Un selfie sans visage, ou avec une deuxième personne presque aussi grande, est refusé tout de suite, avec un message sous l'étape 3. Un petit visage en arrière-plan (affiche, passant) est ignoré.
+3. **Indice de ressemblance** : le serveur compare le visage du selfie à la photo du recto. L'indice s'affiche en pourcentage sur la carte de l'admin :
+
+   | Indice | Ressemblance | Lecture |
+   |---|---|---|
+   | 61 % et plus | forte | probablement la même personne (similarité 0,363, le seuil recommandé par OpenCV) |
+   | de 42 à 60 % | douteuse | à regarder de près (similarité de 0,25 à 0,363) |
+   | moins de 42 % | faible | probablement une autre personne |
+
+4. **Décision de l'admin** : il valide, ou refuse avec l'un des trois motifs (photo floue ou illisible, le visage ne correspond pas, permis non valable). Le conducteur voit le motif dans son profil et peut refaire la vérification.
+
+**Comment ça marche.** L'API utilise OpenCV.js (`@techstark/opencv-js`, installé par `pnpm install`, sans rien d'autre à installer) avec deux modèles : **YuNet** trouve les visages, **SFace** calcule une empreinte de chaque visage, puis les deux empreintes sont comparées. Les photos sont redressées (orientation EXIF) et réduites avec sharp ; les visages sont cherchés sur plusieurs tailles d'image, pour accepter aussi bien un selfie pris de près qu'une carte photographiée de loin. L'analyse rend la main au serveur entre ses étapes, qui continue de répondre pendant ce temps.
+
+**Les modèles** viennent de huggingface.co/opencv. `pnpm --filter api models:download` vérifie leur empreinte SHA-256 et les range dans `apps/api/models/`, ignoré par git. Sans eux, l'API démarre quand même : les conducteurs peuvent envoyer leur permis, mais l'admin voit « Indice non calculé ».
+
+**Confidentialité.** Les photos sont enregistrées sous des noms aléatoires dans `apps/api/uploads/`, hors du dossier public et ignoré par git ; seuls les administrateurs peuvent les afficher. L'empreinte du visage n'est jamais enregistrée : seul l'indice l'est.
+
+**Comparer deux photos à la main**, pour régler les seuils sur de vraies photos (les vôtres, jamais commitées) :
+
+```powershell
+pnpm --filter api face:compare C:\chemin\selfie.jpg C:\chemin\recto.jpg
+```
+
+Le script affiche les visages trouvés sur chaque photo (taille, score), puis le résultat, la similarité et l'indice.
+
+## Solde prépayé et commission
+
+- La course se paie **en espèces** entre le passager et le conducteur.
+- À la confirmation de l'arrivée, la commission (10 % par défaut) est prélevée sur le solde du conducteur.
+- Un conducteur dont le solde ne couvre pas la commission ne peut pas faire d'offre ; sous 20 MAD, l'app lui conseille de recharger.
+- La recharge est **simulée** (de 20 à 1000 MAD, mode démo : aucun argent n'est débité, aucune carte n'est saisie).
+- L'administrateur peut créditer ou débiter un solde (jusqu'à 5000 MAD, avec un motif), par exemple pour de l'argent reçu à l'agence.
 
 ## Prix minimum
 
@@ -133,21 +183,90 @@ Le passager choisit son prix avec un curseur, au dirham près, entre le minimum 
 
 Voiture : gasoil, 6,5 L/100 km. Moto : essence, 3 L/100 km. Coefficient : 1,3. Commission : 10 %. L'administrateur modifie toutes ces valeurs dans l'onglet **Tarifs**, car le prix du carburant change souvent au Maroc. Le serveur recalcule toujours le minimum : l'app se contente de l'afficher.
 
+## Commandes utiles
+
+| Commande | Rôle |
+|---|---|
+| `pnpm db:up` / `pnpm db:down` | démarrer / arrêter PostgreSQL et Mailpit (Docker) |
+| `pnpm api` | API en mode développement (redémarre à chaque modification) |
+| `pnpm mobile` | Expo, pour un téléphone sur le même Wi-Fi |
+| `pnpm share` | partager l'app par Internet avec des tunnels Cloudflare |
+| `pnpm test` | tous les tests unitaires |
+| `pnpm typecheck` | vérification des types dans tout le projet |
+| `pnpm --filter api db:seed` | données de démonstration |
+| `pnpm --filter api db:studio` | explorer la base dans le navigateur (Prisma Studio) |
+| `pnpm --filter api models:download` | modèles de visage OpenCV |
+| `pnpm --filter api face:compare <selfie> <recto>` | comparer deux photos avec le vrai moteur |
+| `pnpm --filter mobile lint` | lint de l'app |
+
 ## Tests
 
 ```powershell
-pnpm --filter @soussdrive/shared test        # règles de prix et validation
-pnpm --filter api test                       # tests unitaires
-pnpm --filter api test:e2e                   # parcours complet, solde prépayé (wallet.e2e-spec.ts) et dossier du permis (license.e2e-spec.ts, license-review.e2e-spec.ts), base Docker démarrée
+pnpm --filter @soussdrive/shared test        # règles de prix, solde, indice de visage, validation
+pnpm --filter api test                       # tests unitaires de l'API
+pnpm --filter api test:e2e                   # parcours complets contre une vraie base (Docker démarré)
 pnpm --filter mobile typecheck
-pnpm --filter api face:compare <selfie> <recto>  # compare deux de vos photos avec le vrai moteur (modèles téléchargés)
+pnpm --filter mobile lint
 ```
 
-Les tests unitaires du vrai moteur de visage ne tournent que si les modèles sont téléchargés ; sinon ils sont ignorés. Les tests e2e du permis remplacent le moteur par un faux, pour décider du résultat de chaque comparaison.
+- Les tests e2e couvrent le parcours d'une course de bout en bout, dont deux acceptations simultanées de la même demande (une seule réussit, risque R3 du cahier des charges), le refus des demandes hors région, le solde prépayé (`wallet.e2e-spec.ts`) et le dossier du permis (`license.e2e-spec.ts`, `license-review.e2e-spec.ts`).
+- Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut une connexion Internet.
+- Les tests du vrai moteur de visage ne tournent que si les modèles sont téléchargés ; ils utilisent des visages dessinés en SVG, aucune photo de personne n'est stockée dans le dépôt. Les tests e2e du permis remplacent le moteur par un faux, pour choisir le résultat de chaque comparaison.
 
-Le test e2e couvre le parcours de bout en bout, dont deux acceptations simultanées de la même demande : une seule réussit (risque R3 du cahier des charges). Il vérifie aussi qu'une demande depuis Marrakech ou vers Ouarzazate est refusée.
+## Dépannage
 
-Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut une connexion Internet, et ils peuvent prendre quelques secondes.
+| Problème | Solution |
+|---|---|
+| « Pas de connexion au serveur » sur le téléphone | Vérifiez que le téléphone est sur le même Wi-Fi que l'ordinateur et que `pnpm api` tourne. Si l'ordinateur a changé de réseau, relancez `pnpm mobile` et rescannez le QR code. |
+| Expo Go ne charge pas l'app | Même Wi-Fi, pas en 4G ; sinon utilisez `pnpm share`. Fermez complètement Expo Go avant de rescanner. |
+| Le bouton « Vérifier mon permis » n'apparaît pas | Il n'apparaît que pour un permis non envoyé ou refusé. Essayez avec Karim, dont le permis n'est pas envoyé. |
+| L'admin voit « Indice non calculé » | Les modèles manquent : `pnpm --filter api models:download`, puis redémarrez l'API. |
+| `pnpm share` : « Le port 8081 est déjà pris » | Un autre Expo tourne : arrêtez-le avec Ctrl+C. |
+| `pnpm share` : « Docker ne répond pas » | Lancez Docker Desktop, puis relancez la commande. |
+| L'app garde un ancien comportement après un `git pull` | `pnpm install`, puis `pnpm --filter mobile exec expo start -c`. |
+| Erreur de base au démarrage de l'API | `pnpm db:up`, puis `pnpm --filter api exec prisma migrate deploy`. |
+
+## Stack technique et structure
+
+| Couche | Choix |
+|---|---|
+| Application mobile | React Native + **Expo SDK 58**, Expo Router, TypeScript |
+| Navigation | Sur iOS, la barre d'onglets native du système (`expo-router/native-tabs`), en Liquid Glass à partir d'iOS 26 ; sur Android et le web, une barre maison |
+| Données côté app | TanStack Query + Socket.IO (mises à jour en temps réel) |
+| API | **NestJS 12** (ESM), validation Zod, JWT (accès + rafraîchissement), argon2 |
+| Base de données | **PostgreSQL 17** + Prisma 7 |
+| Vérification du visage | OpenCV.js avec YuNet (détection) et SFace (comparaison), sharp pour les images |
+| Cartes et distances | Leaflet + OpenStreetMap dans un DOM component Expo (marche dans Expo Go et sur le web, sans clé API), OSRM pour les itinéraires et distances réelles, Nominatim pour les adresses, expo-location pour la position |
+| Code partagé | `packages/shared` : règles de prix, solde, indice de visage, schémas, types, lieux du Souss |
+| Tests | Vitest (unitaires + parcours complets contre une vraie base) |
+| Police | Uber Move Medium et Bold (`apps/mobile/assets/fonts`) |
+
+```
+apps/
+  api/        API NestJS
+    src/        un dossier par module (auth, requests, offers, wallet, license, face, admin…)
+    prisma/     schéma, migrations, données de démonstration
+    scripts/    téléchargement des modèles, comparaison de photos
+  mobile/     Application Expo
+    src/app/    écrans (Expo Router)
+    src/components/, src/hooks/, src/lib/, src/providers/, src/theme/
+packages/
+  shared/     règles métier communes à l'API et à l'app
+scripts/      share.ps1 (partage par Internet)
+docs/         diagrammes UML, conceptions et plans
+```
+
+## Notes pour les développeurs
+
+- **Envoi de fichiers depuis le téléphone** : dans Expo SDK 58, le `fetch` de l'app est celui d'Expo, qui refuse l'ancien format `{ uri, name, type }` de React Native (« Unsupported FormDataPart implementation »). Passez par `appendLocalFile` (`apps/mobile/src/lib/upload.ts`), qui lit le fichier avec `expo-file-system`.
+- **Correctif Expo** : `patches/expo@58.0.26.patch` corrige l'erreur « Unable to find the 'DomWebView' view » qu'Expo SDK 58 affiche sur iOS à l'ouverture d'une carte (bugs [expo/expo#52503](https://github.com/expo/expo/issues/52503) et [#54028](https://github.com/expo/expo/issues/54028)). pnpm l'applique à chaque `pnpm install`. Il ne vaut que pour expo 58.0.26 : supprimez-le (ainsi que `patchedDependencies` dans `pnpm-workspace.yaml`) quand Expo publiera la correction.
+- **E-mails** : en développement, Mailpit capture les e-mails (codes de vérification) et les affiche sur http://localhost:8025. En production, renseignez un vrai serveur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) dans `apps/api/.env`.
+- **Notifications** : le bandeau dans l'app marche partout, y compris dans Expo Go et sur le web. Les notifications push (app fermée) sont prêtes côté serveur (`apps/api/src/push`) et côté app (`providers/notifications.tsx`), mais Expo ne délivre de jeton qu'à un projet lié à son compte :
+  1. dans `apps/mobile`, `npx eas-cli@latest init` (ajoute `extra.eas.projectId` dans `app.json`) ;
+  2. sur **iPhone**, elles marchent ensuite dans Expo Go ; sur **Android**, il faut un *development build* (`npx eas-cli@latest build --profile development`), car Expo Go ne les reçoit plus depuis le SDK 53.
+
+  Sans `projectId`, l'app ne demande rien et garde le bandeau. À la déconnexion, le jeton de l'appareil est retiré du compte.
+- **Police** : Uber Move est une police de MCKL « licensed exclusively to Uber ». Elle est utilisée ici pour le projet scolaire, dans un dépôt privé. Avant toute publication (store, dépôt public), remplacez-la par une police libre dans `apps/mobile/src/theme/tokens.ts` et `apps/mobile/src/app/_layout.tsx`.
 
 ## Correspondance avec le cahier des charges
 
@@ -159,7 +278,7 @@ Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut u
 | BF6 Le conducteur augmente le prix | `offers.service.ts`, écran `request/[id].tsx` |
 | F7 Gestion des utilisateurs | `apps/api/src/admin`, écrans `admin/` |
 | F8 Vérification du permis | recto, verso et selfie ; indice de ressemblance calculé par OpenCV (YuNet + SFace) dans l'API ; décision de l'admin avec motif : `apps/api/src/license`, `apps/api/src/face`, écrans `license.tsx` et `admin/index.tsx` |
-| Cartes | choix du lieu sur la carte ou par adresse (adresse détaillée), itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
+| Cartes | choix du lieu sur la carte ou par adresse, itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
 | Région Souss-Massa | recherche limitée à la région, carte bloquée sur la région, point hors région refusé ; le serveur refuse aussi toute demande hors région (`requests.service.ts`, `geo.service.ts`) |
 | Vérification de l'e-mail | code à 6 chiffres (15 min, 5 essais), badge « E-mail vérifié », facultatif : `apps/api/src/email` |
 | BNF2 Sécurité | argon2, JWT, rôles, photos de permis et selfies non publics, empreintes de visage jamais enregistrées, limite de tentatives de connexion |
@@ -167,7 +286,7 @@ Les tests e2e appellent de vrais services en ligne (OSRM, Nominatim) : il faut u
 
 ## Pas encore fait
 
-- Détection du vivant : l'indice compare le selfie au recto, mais rien ne prouve que le selfie montre une personne présente devant la caméra (une photo d'écran passerait). C'est l'admin qui décide.
-- Partage de position en arrière-plan : la position du conducteur n'est envoyée que lorsque l'app est ouverte (l'arrière-plan demande un *development build* et une autorisation supplémentaire).
-- Les serveurs publics OpenStreetMap (tuiles, Nominatim) et OSRM sont faits pour un usage léger. Pour une vraie mise en production, passez par un fournisseur (MapTiler, Stadia…) ou hébergez-les.
-- Paiement en ligne réel : les courses se paient toujours en espèces entre le client et le conducteur. La commission est prélevée sur le solde prépayé du conducteur, rechargé par un paiement simulé (aucun vrai paiement, aucune carte saisie) ; l'admin peut aussi créditer ou débiter un solde, par exemple pour de l'argent reçu à l'agence.
+- **Détection du vivant** : l'indice compare le selfie au recto, mais rien ne prouve que le selfie montre une personne présente devant la caméra (une photo d'écran passerait). C'est l'admin qui décide.
+- **Position en arrière-plan** : la position du conducteur n'est envoyée que lorsque l'app est ouverte (l'arrière-plan demande un *development build* et une autorisation supplémentaire).
+- **Cartes en production** : les serveurs publics OpenStreetMap (tuiles, Nominatim) et OSRM sont faits pour un usage léger. Pour une vraie mise en production, passez par un fournisseur (MapTiler, Stadia…) ou hébergez-les.
+- **Paiement en ligne réel** : les courses se paient en espèces, et la recharge du solde est simulée.
