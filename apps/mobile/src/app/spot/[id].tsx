@@ -94,7 +94,9 @@ function SpotDetail({ spot, originLabel, here }: { spot: SpotDetailDto; originLa
   const go = () => {
     // Le nom suffit quand la ville porte le même (Taghazout, Imsouane…).
     const destLabel = spot.city === spot.name ? spot.name : `${spot.name}, ${spot.city}`;
-    router.navigate({
+    // Retour aux onglets du client déjà ouverts (et non une deuxième série d'onglets par-dessus),
+    // sur l'onglet Demander, dont le formulaire repart de ces paramètres grâce au nouveau `nonce`.
+    router.dismissTo({
       pathname: '/client',
       params: {
         // L'origine renvoyée par l'API : l'écran Demander calcule alors le même prix minimum.
