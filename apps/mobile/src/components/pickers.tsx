@@ -200,7 +200,16 @@ export function ReturnField({
   const onSiteMin = (value.getTime() - departureAt.getTime()) / 60_000 - durationMin;
   // Position dans la fenêtre, en minutes depuis le premier retour possible.
   const offset = Math.round((value.getTime() - earliest.getTime()) / 60_000);
-  const span = Math.floor((latest.getTime() - earliest.getTime()) / 60_000);
+  // Le stepper ne propose que des quarts d'heure : le premier à partir de « earliest », le dernier jusqu'à « latest ».
+  const QUARTER = 15 * 60_000;
+  const firstQuarter = Math.ceil(earliest.getTime() / QUARTER) * QUARTER;
+  const lastQuarter = Math.max(firstQuarter, Math.floor(latest.getTime() / QUARTER) * QUARTER);
+  const minOffset = Math.round((firstQuarter - earliest.getTime()) / 60_000);
+  const maxOffset = Math.round((lastQuarter - earliest.getTime()) / 60_000);
+  const snap = (m: number) => {
+    const nearest = Math.round((earliest.getTime() + m * 60_000) / QUARTER) * QUARTER;
+    return new Date(Math.min(Math.max(nearest, firstQuarter), lastQuarter));
+  };
 
   return (
     <View style={{ gap: space.sm }}>
@@ -217,9 +226,9 @@ export function ReturnField({
         <Stepper
           label="l’heure de retour"
           value={offset}
-          onChange={(m) => onChange(new Date(earliest.getTime() + m * 60_000))}
-          min={0}
-          max={span}
+          onChange={(m) => onChange(snap(m))}
+          min={minOffset}
+          max={maxOffset}
           step={15}
           format={(m) => formatTime(new Date(earliest.getTime() + m * 60_000))}
           onPressValue={() => setPicker(true)}
