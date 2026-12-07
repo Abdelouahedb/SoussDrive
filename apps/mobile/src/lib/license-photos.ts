@@ -1,4 +1,3 @@
-import type { LicensePhoto } from '@soussdrive/shared';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { appendLocalFile } from './upload';
@@ -29,7 +28,7 @@ export async function preparePhoto(asset: ImagePickerAsset): Promise<PreparedPho
   }
 }
 
-/** Ajoute la photo au formulaire sous le nom de son champ, comme l'API l'attend. */
-export function appendJpeg(form: FormData, field: LicensePhoto, photo: PreparedPhoto): Promise<void> {
+/** Ajoute la photo au formulaire sous le nom de son champ (front, back, selfie, photo…), comme l'API l'attend. */
+export function appendJpeg(form: FormData, field: string, photo: PreparedPhoto): Promise<void> {
   return appendLocalFile(form, field, photo.uri, `${field}.jpg`, 'image/jpeg');
 }

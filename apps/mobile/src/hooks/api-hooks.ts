@@ -1,5 +1,6 @@
 import type {
   AdjustWalletInput,
+  AdminSpotDto,
   AdminStatsDto,
   AdminUserDto,
   AdminWalletDto,
@@ -15,8 +16,10 @@ import type {
   ReviewDto,
   RideRequestDto,
   RouteDto,
+  SpotInput,
   SpotDetailDto,
   SpotListDto,
+  SpotUpdate,
   TopUpInput,
   WalletDto,
 } from '@soussdrive/shared';
@@ -234,3 +237,59 @@ export function useRequestAction<TVars = void>(fn: (vars: TVars) => Promise<unkn
     },
   });
 }
+
+/** Lieux de Découvrir, publiés ou non, dans l'ordre « Populaires ». */
+export const useAdminSpots = () =>
+  useQuery({ queryKey: ['admin-spots'], queryFn: () => api<AdminSpotDto[]>('/admin/spots') });
+
+/** Un lieu de la liste admin (l'API n'a pas de lecture à l'unité) ; undefined s'il n'existe plus. */
+export const useAdminSpot = (id: string) => {
+  const q = useAdminSpots();
+  return { ...q, data: q.data?.find((s) => s.id === id) };
+};
+
+/** Toute écriture sur les lieux rafraîchit la liste admin et le fil Découvrir des clients. */
+function useSpotMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['admin-spots'] });
+      void qc.invalidateQueries({ queryKey: ['spots'] });
+    },
+  });
+}
+
+export const useCreateSpot = () =>
+  useSpotMutation((body: SpotInput) => api<AdminSpotDto>('/admin/spots', { body }));
+
+export const useUpdateSpot = () =>
+  useSpotMutation(({ id, body }: { id: string; body: SpotUpdate }) =>
+    api<AdminSpotDto>(`/admin/spots/${id}`, { method: 'PATCH', body }),
+  );
+
+export const useDeleteSpot = () =>
+  useSpotMutation((id: string) => api<void>(`/admin/spots/${id}`, { method: 'DELETE' }));
+
+export const useReorderSpots = () =>
+  useSpotMutation((ids: string[]) => api<void>('/admin/spots/order', { method: 'PUT', body: { ids } }));
+
+export const useAddSpotPhoto = () =>
+  useSpotMutation(({ id, form }: { id: string; form: FormData }) =>
+    api<AdminSpotDto>(`/admin/spots/${id}/photos`, { form }),
+  );
+
+export const useUpdateSpotPhoto = () =>
+  useSpotMutation(({ id, photoId, credit }: { id: string; photoId: string; credit: string }) =>
+    api<AdminSpotDto>(`/admin/spots/${id}/photos/${photoId}`, { method: 'PATCH', body: { credit } }),
+  );
+
+export const useDeleteSpotPhoto = () =>
+  useSpotMutation(({ id, photoId }: { id: string; photoId: string }) =>
+    api<void>(`/admin/spots/${id}/photos/${photoId}`, { method: 'DELETE' }),
+  );
+
+export const useReorderSpotPhotos = () =>
+  useSpotMutation(({ id, ids }: { id: string; ids: string[] }) =>
+    api<void>(`/admin/spots/${id}/photos/order`, { method: 'PUT', body: { ids } }),
+  );
