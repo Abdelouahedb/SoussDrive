@@ -5,7 +5,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { DEMO_SPOTS } from '../src/spots/demo-spots.js';
+import { DEMO_SPOTS, demoNameVariants } from '../src/spots/demo-spots.js';
 import { processSpotPhoto, removeSpotPhotoFiles } from '../src/spots/spot-photos.js';
 
 const API = 'https://commons.wikimedia.org/w/api.php';
@@ -72,7 +72,7 @@ async function lookup(title: string): Promise<CommonsImage | null> {
 async function main() {
   let network = true;
   for (const demo of DEMO_SPOTS) {
-    const spot = await prisma.spot.findFirst({ where: { name: demo.name }, include: { _count: { select: { photos: true } } } });
+    const spot = await prisma.spot.findFirst({ where: { name: { in: demoNameVariants(demo.name) } }, include: { _count: { select: { photos: true } } } });
     if (!spot) {
       console.log(`Lieu absent de la base (lancez d'abord pnpm --filter api db:seed) : ${demo.name}`);
       continue;
@@ -108,7 +108,7 @@ async function main() {
   }
   if (!network) process.exitCode = 1;
   else {
-    const names = DEMO_SPOTS.map((s) => s.name);
+    const names = DEMO_SPOTS.flatMap((s) => demoNameVariants(s.name));
     const withPhoto = { name: { in: names }, photos: { some: {} } };
     await prisma.spot.updateMany({ where: withPhoto, data: { published: true } });
     const published = await prisma.spot.count({ where: { ...withPhoto, published: true } });

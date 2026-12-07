@@ -15,7 +15,7 @@ import { computeMinPrice, DEFAULT_PRICING, estimateRoadKm, SOUSS_PLACES } from '
 import argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { DEMO_SPOTS } from '../src/spots/demo-spots.js';
+import { DEMO_SPOTS, demoNameVariants } from '../src/spots/demo-spots.js';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 const PASSWORD = 'soussdrive123';
@@ -116,7 +116,7 @@ async function main() {
   // Lieux de « Découvrir le Souss » : créés masqués, rang = position dans la liste. Les photos et la
   // publication viennent de « pnpm --filter api spots:photos ».
   for (const [i, s] of DEMO_SPOTS.entries()) {
-    if (await prisma.spot.findFirst({ where: { name: s.name }, select: { id: true } })) continue;
+    if (await prisma.spot.findFirst({ where: { name: { in: demoNameVariants(s.name) } }, select: { id: true } })) continue;
     const { commons: _commons, ...fields } = s;
     await prisma.spot.create({ data: { ...fields, rank: i + 1, published: false } });
   }
