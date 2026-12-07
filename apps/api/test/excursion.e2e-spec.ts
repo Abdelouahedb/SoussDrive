@@ -21,7 +21,7 @@ describe('Excursions aller-retour (e2e)', () => {
   let prisma: PrismaService;
   let settings: PricingSettings;
   const run = Date.now().toString().slice(-7);
-  const phone = (n: number) => `+2127${run}${n}`.slice(0, 13);
+  const phone = (n: number) => `+2127${run.slice(-6)}6${n}`;
   const createdUsers: string[] = [];
   type Account = { accessToken: string; user: { id: string } };
   let client: Account, other: Account, a: Account, b: Account, d1: Account, d2: Account;
