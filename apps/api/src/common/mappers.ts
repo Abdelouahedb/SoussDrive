@@ -54,7 +54,7 @@ export const offerInclude = {
 
 type OfferRow = Prisma.OfferGetPayload<{ include: typeof offerInclude }>;
 
-export function toOffer(o: OfferRow): OfferDto {
+export function toOffer(o: OfferRow, driverUnavailable = false): OfferDto {
   return {
     id: o.id,
     requestId: o.requestId,
@@ -63,6 +63,7 @@ export function toOffer(o: OfferRow): OfferDto {
     status: o.status,
     createdAt: o.createdAt.toISOString(),
     driver: toPublicUser(o.driver),
+    driverUnavailable,
   };
 }
 

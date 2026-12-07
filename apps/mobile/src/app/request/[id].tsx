@@ -237,9 +237,17 @@ function OfferCard({ offer, askedPrice, requestId }: { offer: OfferDto; askedPri
           « {offer.message} »
         </T>
       ) : null}
+      {/* Le conducteur a pris entre-temps une course à la même heure : l'offre ne peut pas être acceptée. */}
+      {offer.driverUnavailable ? <Pill tone="danger" label="Conducteur indisponible à cette heure-là" /> : null}
       <View style={styles.contact}>
         <Button label="Refuser" kind="ghost" style={{ flex: 1 }} onPress={() => decline.mutate()} loading={decline.isPending} disabled={accept.isPending} />
-        <Button label="Accepter" style={{ flex: 1.4 }} onPress={askAccept} loading={accept.isPending} disabled={decline.isPending} />
+        <Button
+          label="Accepter"
+          style={{ flex: 1.4 }}
+          onPress={askAccept}
+          loading={accept.isPending}
+          disabled={decline.isPending || offer.driverUnavailable}
+        />
       </View>
       <ActionError error={accept.error ?? decline.error} />
     </Card>

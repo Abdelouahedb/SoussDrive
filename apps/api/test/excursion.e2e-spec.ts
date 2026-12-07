@@ -1,6 +1,6 @@
 import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { minPriceFor, SocketEvent, splitFare, type PricingSettings } from '@soussdrive/shared';
+import { minPriceFor, SocketEvent, splitFare, type OfferDto, type PricingSettings } from '@soussdrive/shared';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -301,6 +301,29 @@ describe('Excursions aller-retour (e2e)', () => {
       ]);
       const codes = results.map((r) => (r.status === 'fulfilled' ? r.value.status : 0)).sort((x, y) => x - y);
       expect(codes).toEqual([204, 409]);
+    });
+
+    it('marque indisponible l’offre d’un conducteur pris entre-temps, puis la rend acceptable', async () => {
+      const e = await excursion({ clientId: a.user.id, status: 'OPEN', departureAt: inHours(3), returnAt: inHours(9), durationMin: 50 });
+      const c = await ride(b.user.id, 'OPEN', inHours(5));
+      const offerOnE = await http().post(`/requests/${e.id}/offers`).set(auth(d1)).send({ priceMad: 200 }).expect(201);
+      const offerOnC = await http().post(`/requests/${c.id}/offers`).set(auth(d1)).send({ priceMad: 30 }).expect(201);
+      await http().post(`/requests/${c.id}/offers`).set(auth(d2)).send({ priceMad: 35 }).expect(201);
+      const unavailable = async () => {
+        const list = await http().get(`/requests/${c.id}/offers`).set(auth(b)).expect(200);
+        return Object.fromEntries(list.body.map((o: OfferDto) => [o.driver.id, o.driverUnavailable]));
+      };
+      expect(await unavailable()).toEqual({ [d1.user.id]: false, [d2.user.id]: false });
+
+      await http().post(`/offers/${offerOnE.body.id}/accept`).set(auth(a)).expect(204);
+      expect(await unavailable()).toEqual({ [d1.user.id]: true, [d2.user.id]: false });
+      const res = await http().post(`/offers/${offerOnC.body.id}/accept`).set(auth(b)).expect(409);
+      expect(res.body.message).toBe('Ce conducteur n’est plus disponible à cette heure-là. Choisissez une autre offre.');
+
+      // L'excursion annulée, le conducteur redevient disponible et son offre peut être acceptée.
+      await http().post(`/requests/${e.id}/cancel`).set(auth(a)).expect(200);
+      expect(await unavailable()).toEqual({ [d1.user.id]: false, [d2.user.id]: false });
+      await http().post(`/offers/${offerOnC.body.id}/accept`).set(auth(b)).expect(204);
     });
 
     it('refuse de démarrer pendant une autre excursion en cours, puis libère le conducteur', async () => {

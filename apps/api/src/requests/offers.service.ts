@@ -10,7 +10,7 @@ import { offerInclude, toOffer } from '../common/mappers.js';
 import { SettingsService } from '../pricing/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
-import { conflictMessage, findExcursionConflict } from './availability.js';
+import { conflictMessage, driversWithExcursionConflict, findExcursionConflict } from './availability.js';
 
 @Injectable()
 export class OffersService {
@@ -87,7 +87,11 @@ export class OffersService {
     this.realtime.toUsers([offer.request.clientId], SocketEvent.OFFER_UPDATED, { requestId: offer.requestId });
   }
 
-  /** Offres reçues sur une demande, visibles par le client qui l'a publiée. Les moins chères d'abord. */
+  /**
+   * Offres reçues sur une demande, visibles par le client qui l'a publiée. Les moins chères d'abord.
+   * Une offre dont le conducteur a pris depuis une course qui chevauche celle-ci reste listée, marquée
+   * indisponible : elle redevient acceptable si cette course est annulée.
+   */
   async listForRequest(requestId: string, clientId: string): Promise<OfferDto[]> {
     const request = await this.prisma.rideRequest.findUnique({ where: { id: requestId } });
     if (!request) throw new NotFoundException('Cette demande n’existe pas.');
@@ -97,7 +101,9 @@ export class OffersService {
       include: offerInclude,
       orderBy: [{ priceMad: 'asc' }, { createdAt: 'asc' }],
     });
-    return offers.map(toOffer);
+    const pending = offers.filter((o) => o.status === 'PENDING').map((o) => o.driverId);
+    const busy = request.status === 'OPEN' ? await driversWithExcursionConflict(this.prisma, pending, request) : new Set<string>();
+    return offers.map((o) => toOffer(o, o.status === 'PENDING' && busy.has(o.driverId)));
   }
 
   /**

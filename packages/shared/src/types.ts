@@ -72,6 +72,11 @@ export interface OfferDto {
   status: OfferStatus;
   createdAt: string;
   driver: PublicUserDto;
+  /**
+   * Offre en attente dont le conducteur a accepté depuis une course qui chevauche celle-ci
+   * (une excursion de l'un ou l'autre côté) : le client la voit, mais ne peut pas l'accepter.
+   */
+  driverUnavailable: boolean;
 }
 
 export interface RideRequestDto {
