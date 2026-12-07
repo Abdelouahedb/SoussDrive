@@ -183,7 +183,7 @@ pnpm --filter api models:download              # modèles manquants (ceux prése
 pnpm --filter mobile exec expo start -c        # Expo avec un cache vidé
 ```
 
-Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-les dans `apps/api/.env`. Relancer le seed est sans danger : il ne recrée que ce qui manque et ne touche jamais un solde existant.
+Si de nouvelles variables apparaissent dans `apps/api/.env.example`, recopiez-les dans `apps/api/.env`. Relancer le seed est sans danger : il ne recrée que les comptes qui manquent, ne touche jamais un solde existant, et ne crée les lieux de démonstration que sur une base qui n'a encore aucun lieu (un lieu supprimé dans l'admin n'est donc pas recréé).
 
 ## Essayer l'app sur un téléphone
 
@@ -298,7 +298,7 @@ L'onglet **Découvrir** du client propose une vingtaine de lieux du Souss-Massa 
 - **Excursion** : l'aller-retour est une seule course, avec un seul conducteur. Le conducteur signale son arrivée sur place, attend, puis repart avec le client ; le retour a lieu au plus tard 14 h après le départ, et le conducteur est rappelé avant l'heure du retour. Il ne peut pas prendre d'autre course pendant l'excursion. Une seule commission est prélevée, sur le prix final.
 - **Onglet admin Lieux** : créer, modifier, ordonner, publier ou masquer les lieux, ajouter ou retirer des photos, sans publier de nouvelle version de l'app. Un lieu ne s'enregistre que dans la région Souss-Massa.
 
-**Lieux et photos de démonstration.** `pnpm --filter api db:seed` crée les 20 lieux, masqués. `pnpm --filter api spots:photos` télécharge leurs photos depuis **Wikimedia Commons** (licences CC BY, CC BY-SA ou domaine public), les réduit à 1600 px et 800 px sans métadonnées, puis publie les lieux qui ont au moins une photo. L'auteur et la licence de chaque photo sont lus sur Commons et affichés sous la photo dans l'app. Les photos sont rangées dans `apps/api/uploads/spots/`, ignoré par git. Sans connexion, le script s'arrête avec un message et les lieux restent masqués : relancez-le plus tard. Les notes d'affluence de démonstration sont des tendances générales (week-ends, été, vacances), pas des mesures : l'admin peut les modifier.
+**Lieux et photos de démonstration.** `pnpm --filter api db:seed` crée les 20 lieux, masqués, sur une base qui n'a encore aucun lieu ; relancé ensuite, il ne recrée pas un lieu supprimé dans l'admin. `pnpm --filter api spots:photos` télécharge leurs photos depuis **Wikimedia Commons** (licences CC BY, CC BY-SA ou domaine public), les réduit à 1600 px et 800 px sans métadonnées, puis publie chaque lieu qui reçoit ainsi ses premières photos. Un lieu qui a déjà des photos n'est pas touché : masqué dans l'admin, il le reste. L'auteur et la licence de chaque photo sont lus sur Commons et affichés sous la photo dans l'app. Les photos sont rangées dans `apps/api/uploads/spots/`, ignoré par git. Sans connexion, le script s'arrête avec un message et les lieux encore sans photo restent masqués : relancez-le plus tard. Les notes d'affluence de démonstration sont des tendances générales (week-ends, été, vacances), pas des mesures : l'admin peut les modifier.
 
 ## Modèle de données
 
@@ -424,7 +424,7 @@ Source : [`soussdrive-marketplace-classes.drawio`](docs/diagrams/soussdrive-mark
 | `pnpm --filter api db:studio` | explorer la base dans le navigateur (Prisma Studio) |
 | `pnpm --filter api models:download` | modèles de visage OpenCV |
 | `pnpm --filter api face:compare <selfie> <recto>` | comparer deux photos avec le vrai moteur |
-| `pnpm --filter api spots:photos` | télécharger les photos des lieux de démonstration (Wikimedia Commons) et publier les lieux |
+| `pnpm --filter api spots:photos` | télécharger les photos des lieux de démonstration qui n'en ont pas (Wikimedia Commons) et publier ces lieux |
 | `pnpm --filter mobile lint` | lint de l'app |
 
 ## Tests

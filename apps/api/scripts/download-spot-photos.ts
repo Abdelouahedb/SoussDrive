@@ -1,5 +1,6 @@
 // Télécharge les photos des lieux de démonstration depuis Wikimedia Commons, lit l'auteur et la
-// licence dans les métadonnées de Commons pour le crédit, puis publie les lieux qui ont une photo.
+// licence dans les métadonnées de Commons pour le crédit, puis publie chaque lieu qui reçoit ainsi
+// ses premières photos. Un lieu qui a déjà des photos n'est pas touché : masqué dans l'admin, il le reste.
 // Usage : pnpm --filter api spots:photos (après pnpm --filter api db:seed)
 // Les photos passent par le même traitement que l'envoi admin ; elles ne sont jamais commitées.
 import 'dotenv/config';
@@ -12,7 +13,7 @@ const API = 'https://commons.wikimedia.org/w/api.php';
 const USER_AGENT = 'SoussDrive-demo/1.0';
 /** Commons répond 429 au-delà d'environ une requête par seconde. */
 const MIN_INTERVAL_MS = 1100;
-const NETWORK_ERROR = 'Impossible de joindre Wikimedia Commons : les lieux restent masqués. Relancez pnpm --filter api spots:photos plus tard.';
+const NETWORK_ERROR = 'Impossible de joindre Wikimedia Commons : les lieux encore sans photo restent masqués. Relancez pnpm --filter api spots:photos plus tard.';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
@@ -71,14 +72,17 @@ async function lookup(title: string): Promise<CommonsImage | null> {
 
 async function main() {
   let network = true;
+  const published: string[] = [];
   for (const demo of DEMO_SPOTS) {
     const spot = await prisma.spot.findFirst({ where: { name: { in: demoNameVariants(demo.name) } }, include: { _count: { select: { photos: true } } } });
     if (!spot) {
-      console.log(`Lieu absent de la base (lancez d'abord pnpm --filter api db:seed) : ${demo.name}`);
+      console.log(`Lieu absent de la base (pas encore créé par pnpm --filter api db:seed, ou supprimé dans l'admin) : ${demo.name}`);
       continue;
     }
+    // Déjà illustré : publié ou masqué, c'est le choix de l'admin, on n'y touche pas.
     if (spot._count.photos > 0) continue;
 
+    let added = 0;
     for (const title of demo.commons) {
       let file: string | null = null;
       try {
@@ -93,6 +97,7 @@ async function main() {
         const position = (await prisma.spotPhoto.count({ where: { spotId: spot.id } })) + 1;
         await prisma.spotPhoto.create({ data: { spotId: spot.id, file, position, credit: image.credit } });
         file = null;
+        added++;
         console.log(`${demo.name} : photo ajoutée (${image.credit})`);
       } catch (err) {
         if (file) await removeSpotPhotoFiles(file);
@@ -104,18 +109,21 @@ async function main() {
         console.log(`${demo.name} : ${title} ignoré (${err instanceof Error ? err.message : err})`);
       }
     }
+    // Publié dès ses premières photos, même si la connexion a lâché ensuite.
+    if (added > 0) {
+      await prisma.spot.update({ where: { id: spot.id }, data: { published: true } });
+      published.push(spot.name);
+    }
     if (!network) break;
   }
   if (!network) process.exitCode = 1;
-  else {
-    const names = DEMO_SPOTS.flatMap((s) => demoNameVariants(s.name));
-    const withPhoto = { name: { in: names }, photos: { some: {} } };
-    await prisma.spot.updateMany({ where: withPhoto, data: { published: true } });
-    const published = await prisma.spot.count({ where: { ...withPhoto, published: true } });
-    const without = await prisma.spot.findMany({ where: { name: { in: names }, photos: { none: {} } }, select: { name: true }, orderBy: { rank: 'asc' } });
-    console.log(`${published} lieux publiés`);
-    if (without.length > 0) console.log(`Sans photo (restent masqués) : ${without.map((s) => s.name).join(', ')}`);
-  }
+
+  const names = DEMO_SPOTS.flatMap((s) => demoNameVariants(s.name));
+  const hidden = await prisma.spot.findMany({ where: { name: { in: names }, published: false, photos: { some: {} } }, select: { name: true }, orderBy: { rank: 'asc' } });
+  const without = await prisma.spot.findMany({ where: { name: { in: names }, photos: { none: {} } }, select: { name: true }, orderBy: { rank: 'asc' } });
+  console.log(published.length > 0 ? `Publiés avec leurs premières photos : ${published.join(', ')}` : 'Aucun lieu à publier.');
+  if (hidden.length > 0) console.log(`Masqués dans l'admin, laissés masqués : ${hidden.map((s) => s.name).join(', ')}`);
+  if (without.length > 0) console.log(`Sans photo (restent masqués) : ${without.map((s) => s.name).join(', ')}`);
 }
 
 main()

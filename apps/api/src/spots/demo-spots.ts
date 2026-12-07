@@ -13,7 +13,7 @@ export type DemoSpot = Omit<SpotInput, 'published'> & { commons: string[] };
 
 /**
  * Écritures possibles d'un nom de lieu de démonstration, apostrophe droite (') ou typographique (’).
- * Le seed et le script de photos s'en servent pour retrouver un lieu déjà créé sous l'ancienne écriture.
+ * Le script de photos s'en sert pour retrouver un lieu déjà créé sous l'ancienne écriture.
  */
 export function demoNameVariants(name: string): string[] {
   return [...new Set([name, name.replaceAll('’', "'"), name.replaceAll("'", '’')])];
