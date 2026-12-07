@@ -248,14 +248,22 @@ export const useAdminSpot = (id: string) => {
   return { ...q, data: q.data?.find((s) => s.id === id) };
 };
 
-/** Toute écriture sur les lieux rafraîchit la liste admin et le fil Découvrir des clients. */
-function useSpotMutation<V, R>(fn: (v: V) => Promise<R>) {
+/**
+ * Toute écriture sur les lieux rafraîchit la liste admin et le fil Découvrir des clients.
+ * Avec `waitForRefresh`, la mutation ne se termine qu'une fois la liste à jour : l'écran qui ouvre
+ * ensuite le lieu créé le trouve déjà dans le cache. Sans (suppression), l'écran quitte la fiche
+ * tout de suite, sans montrer « ce lieu n'existe plus » le temps du rafraîchissement.
+ */
+function useSpotMutation<V, R>(fn: (v: V) => Promise<R>, waitForRefresh = true) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['admin-spots'] });
-      void qc.invalidateQueries({ queryKey: ['spots'] });
+      const refreshed = Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-spots'] }),
+        qc.invalidateQueries({ queryKey: ['spots'] }),
+      ]);
+      return waitForRefresh ? refreshed : undefined;
     },
   });
 }
@@ -269,7 +277,7 @@ export const useUpdateSpot = () =>
   );
 
 export const useDeleteSpot = () =>
-  useSpotMutation((id: string) => api<void>(`/admin/spots/${id}`, { method: 'DELETE' }));
+  useSpotMutation((id: string) => api<void>(`/admin/spots/${id}`, { method: 'DELETE' }), false);
 
 export const useReorderSpots = () =>
   useSpotMutation((ids: string[]) => api<void>('/admin/spots/order', { method: 'PUT', body: { ids } }));
