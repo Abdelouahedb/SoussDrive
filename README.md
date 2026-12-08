@@ -145,6 +145,13 @@ sequenceDiagram
         D->>API: POST /requests/:id/location
         API-->>C: position du conducteur
     end
+    opt excursion (aller-retour)
+        D->>API: POST /requests/:id/arrive (arrivé sur place)
+        Note over C,D: attente : la position du conducteur est cachée au passager<br/>jusqu'à 30 min avant le retour
+        API-->>D: rappel 45 min avant le retour (temps réel et push)
+        API-->>C: rappel 30 min avant le retour (temps réel et push)
+        D->>API: POST /requests/:id/return (départ du retour)
+    end
     D->>API: POST /requests/:id/complete · COMPLETED
     C->>API: POST /requests/:id/confirm · CONFIRMED
     API->>API: commission prélevée sur le solde du conducteur
@@ -319,6 +326,7 @@ erDiagram
     Commission |o--o| WalletEntry : "prélèvement"
     User ||--o{ PushToken : "appareils"
     RideRequest ||--o{ Dismissal : "refusée par"
+    Spot ||--o{ SpotPhoto : "photos"
 
     User {
         uuid id PK
@@ -349,6 +357,10 @@ erDiagram
         int priceMad
         int finalPriceMad
         RequestStatus status
+        TripType tripType "ONE_WAY, ROUND_TRIP"
+        datetime returnAt "aller-retour"
+        datetime arrivedAt "aller-retour"
+        datetime returnStartedAt "aller-retour"
     }
     Offer {
         uuid id PK
@@ -385,6 +397,22 @@ erDiagram
     Dismissal {
         uuid requestId PK
         uuid driverId PK
+    }
+    Spot {
+        uuid id PK
+        string name
+        string city
+        float lat
+        float lng
+        int rank "ordre Populaires"
+        bool published
+    }
+    SpotPhoto {
+        uuid id PK
+        uuid spotId FK
+        string file
+        int position
+        string credit
     }
 ```
 
