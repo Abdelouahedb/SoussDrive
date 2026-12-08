@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { messagePreview } from '@soussdrive/shared';
+import { messagePreview, type ReturnReminderDto } from '@soussdrive/shared';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
@@ -56,9 +56,12 @@ function IncomingMessageBanner() {
 function ReturnReminderBanner() {
   const { reminder, dismiss } = useReturnReminder();
   const pathname = usePathname();
-  if (!reminder) return null;
+  // Rappel déjà vu sur l'écran de la course : il ne doit pas surgir quand on quitte cet écran.
+  const [seen, setSeen] = useState<ReturnReminderDto | null>(null);
   // Déjà sur l'écran de la course : l'étape et l'heure du retour y sont affichées.
-  if (pathname === `/request/${reminder.requestId}`) return null;
+  const onRideScreen = reminder !== null && pathname === `/request/${reminder.requestId}`;
+  if (onRideScreen && seen !== reminder) setSeen(reminder);
+  if (!reminder || onRideScreen || seen === reminder) return null;
   return (
     <NotificationBanner
       key={`${reminder.requestId}:${reminder.text}`}
