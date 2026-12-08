@@ -258,6 +258,18 @@ describe('Excursions aller-retour (e2e)', () => {
     spy.mockRestore();
   });
 
+  it('n’envoie pas de rappel pour une heure de retour déjà passée', async () => {
+    // L'API était arrêtée pendant l'heure des rappels : à la reprise, le retour aurait dû avoir lieu il y a 1 h.
+    const exc = await excursion({ driverId: d1.user.id, status: 'IN_PROGRESS', departureAt: inHours(-4),
+      arrivedAt: inHours(-3), returnAt: inHours(-1) });
+    const spy = vi.spyOn(app.get(RealtimeService), 'toUsers');
+    await app.get(ExpiryService).run(new Date());
+    expect(spy.mock.calls.filter(([, ev, p]) => ev === SocketEvent.RETURN_REMINDER && (p as { requestId: string }).requestId === exc.id)).toEqual([]);
+    const after = await prisma.rideRequest.findUniqueOrThrow({ where: { id: exc.id } });
+    expect([after.driverReminderSentAt, after.clientReminderSentAt]).toEqual([null, null]);
+    spy.mockRestore();
+  });
+
   describe('Disponibilité du conducteur', () => {
     it('bloque les courses qui chevauchent une excursion acceptée', async () => {
       await excursion({ driverId: d1.user.id, status: 'MATCHED', departureAt: inHours(3), returnAt: inHours(9), durationMin: 50 });

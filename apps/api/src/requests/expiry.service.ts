@@ -99,7 +99,10 @@ export class ExpiryService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Rappels du retour d'excursion : chacun n'est envoyé qu'une fois (réservé par un updateMany conditionnel). */
+  /**
+   * Rappels du retour d'excursion : chacun n'est envoyé qu'une fois (réservé par un updateMany conditionnel).
+   * Une heure de retour déjà passée (l'API était arrêtée au moment du rappel) n'est plus rappelée.
+   */
   private async sendReturnReminders(now: Date): Promise<number> {
     const driverLimit = new Date(now.getTime() + DRIVER_REMINDER_BEFORE_MIN * 60_000);
     const clientLimit = new Date(now.getTime() + CLIENT_REMINDER_BEFORE_MIN * 60_000);
@@ -108,7 +111,7 @@ export class ExpiryService implements OnModuleInit, OnModuleDestroy {
         tripType: 'ROUND_TRIP',
         status: 'IN_PROGRESS',
         returnStartedAt: null,
-        returnAt: { lte: driverLimit },
+        returnAt: { gt: now, lte: driverLimit },
         OR: [{ driverReminderSentAt: null }, { clientReminderSentAt: null }],
       },
       select: {
