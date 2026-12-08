@@ -65,8 +65,8 @@ export class MediaController {
   @Public()
   @Get(':token')
   async file(@Param('token', { schema: z.string().min(20).max(2000) }) token: string, @Res() res: Response) {
-    const { path, mime } = await this.messages.mediaFile(token);
+    const { root, file, mime } = await this.messages.mediaFile(token);
     res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.sendFile(path, { headers: { 'Content-Type': mime } });
+    res.sendFile(file, { root, headers: { 'Content-Type': mime } });
   }
 }

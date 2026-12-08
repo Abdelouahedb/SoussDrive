@@ -148,11 +148,15 @@ export class MessagesService {
   }
 
   /** Fichier d'un lien signé encore valide. */
-  async mediaFile(token: string): Promise<{ path: string; mime: string }> {
+  /**
+   * Nom du fichier et dossier, pour `res.sendFile(file, { root })` : avec un chemin absolu, Express répond 404
+   * dès qu'un dossier du chemin commence par un point (API installée sous `.claude` ou `~/.local`, par exemple).
+   */
+  async mediaFile(token: string): Promise<{ root: string; file: string; mime: string }> {
     const messageId = await this.links.verify(token);
     if (!messageId) throw new NotFoundException('Ce lien a expiré. Rouvrez la conversation.');
     const m = await this.prisma.message.findUnique({ where: { id: messageId } });
     if (!m?.mediaPath || !m.mediaMime) throw new NotFoundException('Fichier introuvable.');
-    return { path: join(CHAT_UPLOAD_DIR, m.mediaPath), mime: m.mediaMime };
+    return { root: CHAT_UPLOAD_DIR, file: m.mediaPath, mime: m.mediaMime };
   }
 }
