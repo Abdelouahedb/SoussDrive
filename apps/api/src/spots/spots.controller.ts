@@ -1,4 +1,5 @@
 import { Controller, Get, NotFoundException, Param, Query, Res } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { spotsQuerySchema } from '@soussdrive/shared';
 import type { Response } from 'express';
 import { join } from 'node:path';
@@ -19,8 +20,13 @@ export class SpotsController {
     return this.spots.list(q);
   }
 
-  /** Déclarée avant `:id` pour que « photos » ne soit pas pris pour un identifiant. */
+  /**
+   * Déclarée avant `:id` pour que « photos » ne soit pas pris pour un identifiant.
+   * Hors de la limite globale de requêtes : une visite de Découvrir charge une vingtaine de photos,
+   * et derrière `pnpm share` tous les téléphones arrivent par la même adresse IP.
+   */
   @Public()
+  @SkipThrottle()
   @Get('photos/:file')
   photo(@Param('file') file: string, @Res() res: Response) {
     if (!SPOT_FILE_RE.test(file)) throw new NotFoundException();

@@ -132,6 +132,13 @@ describe('Lieux à découvrir (e2e)', () => {
     await http().get('/spots/photos/..%2F..%2F.env').expect(404);
     await http().get(`/spots/photos/${randomUUID()}-800.jpg`).expect(404);
   });
+
+  it('ne compte pas les photos dans la limite de 300 requêtes par minute', async () => {
+    const missing = `/spots/photos/${randomUUID()}-800.jpg`;
+    const statuses = new Set<number>();
+    for (let i = 0; i < 320; i++) statuses.add((await http().get(missing)).status);
+    expect([...statuses]).toEqual([404]);
+  });
   describe('administration', () => {
     it('réserve la gestion des lieux à l’admin et refuse un lieu hors région', async () => {
       await http().post('/admin/spots').set(auth(client)).send(valid).expect(403);
