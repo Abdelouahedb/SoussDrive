@@ -48,19 +48,22 @@ export class LifecycleService {
     // Départ et maison : le point de départ du client ; destination et retour : le lieu de l'excursion.
     const goal = driverTarget(ride);
     const target = goal === 'pickup' || goal === 'home' ? { lat: ride.originLat, lng: ride.originLng } : { lat: ride.destLat, lng: ride.destLng };
-    const leg = await this.routing.leg(pos, target);
+    // Pendant l'attente sur place, le client ne voit pas où est le conducteur (voir locationVisibleToClient) :
+    // pas d'appel à OSRM toutes les 5 secondes, l'estimation en ligne droite suffit à l'écran du conducteur.
+    const now = new Date();
+    const visible = locationVisibleToClient(ride, now);
+    const leg = visible ? await this.routing.leg(pos, target) : this.routing.estimate(pos, target);
     await this.prisma.rideRequest.update({
       where: { id },
       data: {
         driverLat: pos.lat,
         driverLng: pos.lng,
-        driverLocatedAt: new Date(),
+        driverLocatedAt: now,
         driverDistanceKm: leg.distanceKm,
         driverEtaMin: leg.durationMin,
       },
     });
-    // Pendant l'attente sur place, le client ne voit pas où est le conducteur (voir locationVisibleToClient).
-    const recipients = locationVisibleToClient(ride, new Date()) ? [ride.clientId, driverId] : [driverId];
+    const recipients = visible ? [ride.clientId, driverId] : [driverId];
     this.realtime.toUsers(recipients, SocketEvent.DRIVER_LOCATION, {
       requestId: id,
       lat: pos.lat,

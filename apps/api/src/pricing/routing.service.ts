@@ -58,8 +58,7 @@ export class RoutingService {
         source: 'route',
       };
     } else {
-      const km = estimateRoadKm(a, b);
-      result = { distanceKm: km, durationMin: Math.round((km / FALLBACK_SPEED_KMH) * 60), coordinates: [], source: 'estimate' };
+      result = { ...this.estimate(a, b), coordinates: [] };
     }
     if (this.routeCache.size > 1000) this.routeCache.clear();
     this.routeCache.set(k, result);
@@ -90,9 +89,14 @@ export class RoutingService {
       if (typeof d === 'number') {
         return { distanceKm: round2(d / 1000), durationMin: typeof t === 'number' ? Math.round(t / 60) : null, source: 'route' };
       }
-      const km = estimateRoadKm(from, p);
-      return { distanceKm: km, durationMin: Math.round((km / FALLBACK_SPEED_KMH) * 60), source: 'estimate' };
+      return this.estimate(from, p);
     });
+  }
+
+  /** Estimation à partir de la ligne droite, sans appel réseau (la même que quand OSRM ne répond pas). */
+  estimate(a: LatLng, b: LatLng): Leg {
+    const km = estimateRoadKm(a, b);
+    return { distanceKm: km, durationMin: Math.round((km / FALLBACK_SPEED_KMH) * 60), source: 'estimate' };
   }
 
   /** Durée et distance entre deux points sans tracé ; à vol d'oiseau si très proches (< 50 m). */

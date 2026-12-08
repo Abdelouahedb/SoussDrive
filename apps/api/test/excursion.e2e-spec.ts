@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import type { Prisma, RequestStatus } from '../src/generated/prisma/client.js';
+import { RoutingService } from '../src/pricing/routing.service.js';
 import { SettingsService } from '../src/pricing/settings.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { RealtimeService } from '../src/realtime/realtime.service.js';
@@ -231,14 +232,25 @@ describe('Excursions aller-retour (e2e)', () => {
     expect((await http().get(`/requests/${exc.id}`).set(auth(client))).body.driverLocation.target).toBe('returnPickup');
   });
 
-  it('n’envoie pas la position au client par Socket.IO pendant l’attente', async () => {
+  it('n’envoie pas la position au client par Socket.IO pendant l’attente, ni ne la fait calculer par OSRM', async () => {
     const exc = await excursion({ driverId: d1.user.id, status: 'IN_PROGRESS', arrivedAt: new Date(), returnAt: inHours(2) });
     const spy = vi.spyOn(app.get(RealtimeService), 'toUsers');
-    await app.get(LifecycleService).updateDriverLocation(exc.id, d1.user.id, { lat: 30.5, lng: -9.6 });
+    const osrm = vi.spyOn(app.get(RoutingService), 'route');
+    const lifecycle = app.get(LifecycleService);
+    await lifecycle.updateDriverLocation(exc.id, d1.user.id, { lat: 30.5, lng: -9.6 });
     const sent = spy.mock.calls.filter(([, ev]) => ev === SocketEvent.DRIVER_LOCATION);
     expect(sent).toHaveLength(1);
     expect(sent[0]![0]).not.toContain(client.user.id);
+    expect(osrm).not.toHaveBeenCalled();
+    // Le conducteur garde une distance (estimée) jusqu'au lieu.
+    expect((await prisma.rideRequest.findUniqueOrThrow({ where: { id: exc.id } })).driverDistanceKm).toBeGreaterThan(0);
+
+    // 30 min avant le retour, la position redevient visible et la distance passe de nouveau par la route.
+    await prisma.rideRequest.update({ where: { id: exc.id }, data: { returnAt: inHours(0.4), driverLocatedAt: null } });
+    await lifecycle.updateDriverLocation(exc.id, d1.user.id, { lat: 30.5, lng: -9.6 });
+    expect(osrm).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+    osrm.mockRestore();
   });
 
   it('envoie chaque rappel une seule fois, avant le retour', async () => {
