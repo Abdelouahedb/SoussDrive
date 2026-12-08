@@ -1,10 +1,10 @@
 import type { OfferDto, RideRequestDto } from '@soussdrive/shared';
-import { canStartRide, fromCentimes, requiredBalanceCentimes, startAllowedFrom, vehicleTypeLabel } from '@soussdrive/shared';
+import { canStartRide, excursionStep, fromCentimes, requiredBalanceCentimes, startAllowedFrom, vehicleTypeLabel } from '@soussdrive/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Stepper } from '@/components/pickers';
-import { PersonRow, Price, RideProgress, RouteLine, StatusPill } from '@/components/ride';
+import { PersonRow, Price, RideProgress, roundTripText, RouteLine, StatusPill } from '@/components/ride';
 import { RideMap } from '@/components/ride-map';
 import { Button, Card, ErrorText, Loading, Pill, Screen, SectionTitle, T } from '@/components/ui';
 import { useOffers, usePricingSettings, useRequest, useRequestAction } from '@/hooks/api-hooks';
@@ -55,6 +55,9 @@ export default function RequestDetail() {
         <T variant="small" color={colors.stone}>
           {vehicleTypeLabel[r.vehicleType]}, {plural(r.seats, 'place', 'places')}, {formatKm(r.distanceKm)}
         </T>
+        {roundTripText(r) ? (
+          <T variant="smallStrong">{roundTripText(r)}</T>
+        ) : null}
         <View style={[styles.between, styles.priceBox]}>
           <View>
             <T variant="caption" color={colors.stone}>
@@ -130,6 +133,7 @@ function ClientActions({ r }: { r: RideRequestDto }) {
   const offers = useOffers(r.id, r.status === 'OPEN');
   const cancel = useRequestAction(() => api(`/requests/${r.id}/cancel`, { method: 'POST' }), r.id);
   const confirm = useRequestAction(() => api(`/requests/${r.id}/confirm`, { method: 'POST' }), r.id);
+  const step = excursionStep(r);
 
   const askCancel = async () => {
     const ok = await confirmAction(
@@ -164,6 +168,18 @@ function ClientActions({ r }: { r: RideRequestDto }) {
           </T>
           <PersonRow person={r.driver} />
           <ContactBar r={r} />
+        </Card>
+      ) : null}
+
+      {step ? (
+        <Card>
+          <T variant="bodyStrong">
+            {step === 'outbound'
+              ? `En route vers ${r.destination.label}`
+              : step === 'atSpot'
+                ? `Sur place, retour prévu à ${r.returnAt ? formatTime(r.returnAt) : ''}`
+                : 'Sur le retour'}
+          </T>
         </Card>
       ) : null}
 
@@ -221,9 +237,17 @@ function OfferCard({ offer, askedPrice, requestId }: { offer: OfferDto; askedPri
           « {offer.message} »
         </T>
       ) : null}
+      {/* Le conducteur a pris entre-temps une course à la même heure : l'offre ne peut pas être acceptée. */}
+      {offer.driverUnavailable ? <Pill tone="danger" label="Conducteur indisponible à cette heure-là" /> : null}
       <View style={styles.contact}>
         <Button label="Refuser" kind="ghost" style={{ flex: 1 }} onPress={() => decline.mutate()} loading={decline.isPending} disabled={accept.isPending} />
-        <Button label="Accepter" style={{ flex: 1.4 }} onPress={askAccept} loading={accept.isPending} disabled={decline.isPending} />
+        <Button
+          label="Accepter"
+          style={{ flex: 1.4 }}
+          onPress={askAccept}
+          loading={accept.isPending}
+          disabled={decline.isPending || offer.driverUnavailable}
+        />
       </View>
       <ActionError error={accept.error ?? decline.error} />
     </Card>
@@ -255,12 +279,23 @@ function DriverActions({ r }: { r: RideRequestDto }) {
   const dismiss = useRequestAction(() => api(`/requests/${r.id}/dismiss`, { method: 'POST' }), r.id);
   const start = useRequestAction(() => api(`/requests/${r.id}/start`, { method: 'POST' }), r.id);
   const complete = useRequestAction(() => api(`/requests/${r.id}/complete`, { method: 'POST' }), r.id);
+  const arrive = useRequestAction(() => api(`/requests/${r.id}/arrive`, { method: 'POST' }), r.id);
+  const startReturn = useRequestAction(() => api(`/requests/${r.id}/return`, { method: 'POST' }), r.id);
+  const step = excursionStep(r);
   const release = useRequestAction(() => api(`/requests/${r.id}/release`, { method: 'POST' }), r.id);
 
   const askDismiss = async () => {
     if (await confirmAction('Refuser cette demande ?', 'Elle n’apparaîtra plus dans votre liste.', 'Refuser')) {
       dismiss.mutate(undefined, { onSuccess: () => router.back() });
     }
+  };
+  const askEndHere = async () => {
+    const ok = await confirmAction(
+      'Terminer la course ici ?',
+      `${r.client.fullName} ne rentre pas avec vous. Le prix convenu reste le même.`,
+      'Terminer ici',
+    );
+    if (ok) complete.mutate();
   };
   const askRelease = async () => {
     const ok = await confirmAction(
@@ -366,7 +401,31 @@ function DriverActions({ r }: { r: RideRequestDto }) {
         </Card>
       ) : null}
 
-      {isMine && r.status === 'IN_PROGRESS' ? (
+      {isMine && r.status === 'IN_PROGRESS' && step === 'outbound' ? (
+        <Card>
+          <T variant="bodyStrong">Course en cours</T>
+          <T variant="small" color={colors.stone}>
+            En route vers {r.destination.label}. Une fois sur place, indiquez votre arrivée.
+          </T>
+          <Button label="Arrivé sur place" kind="secondary" icon="location" onPress={() => arrive.mutate()} loading={arrive.isPending} />
+          <ActionError error={arrive.error} />
+        </Card>
+      ) : null}
+
+      {isMine && r.status === 'IN_PROGRESS' && step === 'atSpot' ? (
+        <Card>
+          <T variant="bodyStrong">Retour prévu à {r.returnAt ? formatTime(r.returnAt) : ''}</T>
+          <Button label="Repartir avec le client" kind="secondary" icon="play" onPress={() => startReturn.mutate()} loading={startReturn.isPending} />
+          <Pressable onPress={askEndHere} accessibilityRole="button" disabled={complete.isPending} hitSlop={8}>
+            <T variant="small" color={colors.stone} style={{ textAlign: 'center', textDecorationLine: 'underline' }}>
+              Le client ne rentre pas avec vous ? Terminer ici
+            </T>
+          </Pressable>
+          <ActionError error={startReturn.error ?? complete.error} />
+        </Card>
+      ) : null}
+
+      {isMine && r.status === 'IN_PROGRESS' && step !== 'outbound' && step !== 'atSpot' ? (
         <Card>
           <T variant="bodyStrong">Course en cours</T>
           <T variant="small" color={colors.stone}>

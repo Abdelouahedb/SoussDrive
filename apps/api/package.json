@@ -27,6 +27,7 @@
     "prisma:generate": "prisma generate",
     "models:download": "node scripts/download-face-models.mjs",
     "face:compare": "tsx scripts/face-compare.ts",
+    "spots:photos": "tsx scripts/download-spot-photos.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

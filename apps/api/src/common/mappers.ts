@@ -4,7 +4,7 @@ import type {
   PublicUserDto,
   RideRequestDto,
 } from '@soussdrive/shared';
-import { CONTACT_STATUSES } from '@soussdrive/shared';
+import { CONTACT_STATUSES, driverTarget, locationVisibleToClient } from '@soussdrive/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 
 /** Champs utilisateur à charger pour construire un PublicUserDto. */
@@ -54,7 +54,7 @@ export const offerInclude = {
 
 type OfferRow = Prisma.OfferGetPayload<{ include: typeof offerInclude }>;
 
-export function toOffer(o: OfferRow): OfferDto {
+export function toOffer(o: OfferRow, driverUnavailable = false): OfferDto {
   return {
     id: o.id,
     requestId: o.requestId,
@@ -63,6 +63,7 @@ export function toOffer(o: OfferRow): OfferDto {
     status: o.status,
     createdAt: o.createdAt.toISOString(),
     driver: toPublicUser(o.driver),
+    driverUnavailable,
   };
 }
 
@@ -79,7 +80,7 @@ export function requestInclude(viewerId: string) {
 
 type RequestRow = Prisma.RideRequestGetPayload<{ include: ReturnType<typeof requestInclude> }>;
 
-export function toRequest(r: RequestRow, viewerId: string): RideRequestDto {
+export function toRequest(r: RequestRow, viewerId: string, now: Date = new Date()): RideRequestDto {
   const isClient = r.clientId === viewerId;
   const isDriver = r.driverId === viewerId;
   const canContact = (CONTACT_STATUSES as readonly string[]).includes(r.status);
@@ -90,13 +91,15 @@ export function toRequest(r: RequestRow, viewerId: string): RideRequestDto {
   const myOffer = r.offers[0];
   // Position en direct : seulement pour le client et le conducteur choisi, et seulement pendant la course.
   const tracking = r.status === 'MATCHED' || r.status === 'IN_PROGRESS';
+  // Pendant l'attente d'une excursion, le client ne voit pas le conducteur avant l'heure de retour proche.
+  const hiddenFromClient = isClient && !isDriver && !locationVisibleToClient(r, now);
   const driverLocation =
-    tracking && (isClient || isDriver) && r.driverLat !== null && r.driverLng !== null && r.driverLocatedAt
+    tracking && !hiddenFromClient && (isClient || isDriver) && r.driverLat !== null && r.driverLng !== null && r.driverLocatedAt
       ? {
           lat: r.driverLat,
           lng: r.driverLng,
           at: r.driverLocatedAt.toISOString(),
-          target: r.status === 'MATCHED' ? ('pickup' as const) : ('destination' as const),
+          target: driverTarget(r),
           distanceKm: r.driverDistanceKm,
           etaMin: r.driverEtaMin,
         }
@@ -114,6 +117,11 @@ export function toRequest(r: RequestRow, viewerId: string): RideRequestDto {
     priceMad: r.priceMad,
     finalPriceMad: r.finalPriceMad,
     note: r.note,
+    tripType: r.tripType,
+    returnAt: r.returnAt?.toISOString() ?? null,
+    arrivedAt: r.arrivedAt?.toISOString() ?? null,
+    returnStartedAt: r.returnStartedAt?.toISOString() ?? null,
+    durationMin: r.durationMin,
     createdAt: r.createdAt.toISOString(),
     startedAt: r.startedAt?.toISOString() ?? null,
     completedAt: r.completedAt?.toISOString() ?? null,

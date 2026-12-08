@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { returnWindow } from '@soussdrive/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatDeparture } from '@/lib/format';
+import { formatDeparture, formatOnSite, formatTime } from '@/lib/format';
 import { colors, radius, space } from '@/theme/tokens';
 import { DeparturePicker } from './departure-picker';
 import { T, type IconName } from './ui';
@@ -172,6 +173,82 @@ export function DepartureField({ value, onChange }: { value: Date; onChange: (d:
         onConfirm={(d) => {
           onChange(d);
           setPicker(null);
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Heure du retour d'une excursion : l'heure à laquelle le conducteur reprend le client sur le lieu.
+ * Bornée à la fenêtre permise (arrivée estimée + 30 min … départ + 14 h) ; sous le libellé, le temps sur place.
+ * L'heure se règle avec − / + (par 15 minutes) ou en touchant l'heure pour la choisir précisément.
+ */
+export function ReturnField({
+  value,
+  onChange,
+  departureAt,
+  durationMin,
+}: {
+  value: Date;
+  onChange: (d: Date) => void;
+  departureAt: Date;
+  durationMin: number;
+}) {
+  const [picker, setPicker] = useState(false);
+  const { earliest, latest } = returnWindow(departureAt, durationMin);
+  const onSiteMin = (value.getTime() - departureAt.getTime()) / 60_000 - durationMin;
+  // Position dans la fenêtre, en minutes depuis le premier retour possible.
+  const offset = Math.round((value.getTime() - earliest.getTime()) / 60_000);
+  // Le stepper ne propose que des quarts d'heure : le premier à partir de « earliest », le dernier jusqu'à « latest ».
+  const QUARTER = 15 * 60_000;
+  const firstQuarter = Math.ceil(earliest.getTime() / QUARTER) * QUARTER;
+  const lastQuarter = Math.max(firstQuarter, Math.floor(latest.getTime() / QUARTER) * QUARTER);
+  const minOffset = Math.round((firstQuarter - earliest.getTime()) / 60_000);
+  const maxOffset = Math.round((lastQuarter - earliest.getTime()) / 60_000);
+  const snap = (m: number) => {
+    const nearest = Math.round((earliest.getTime() + m * 60_000) / QUARTER) * QUARTER;
+    return new Date(Math.min(Math.max(nearest, firstQuarter), lastQuarter));
+  };
+
+  return (
+    <View style={{ gap: space.sm }}>
+      <View>
+        <T variant="smallStrong">Retour</T>
+        <T variant="caption" color={colors.stone}>
+          {formatOnSite(onSiteMin)}
+        </T>
+      </View>
+      <View style={[styles.field, { justifyContent: 'space-between' }]}>
+        <T variant="body" color={colors.stone}>
+          Heure
+        </T>
+        <Stepper
+          label="l’heure de retour"
+          value={offset}
+          onChange={(m) => onChange(snap(m))}
+          min={minOffset}
+          max={maxOffset}
+          step={15}
+          format={(m) => formatTime(new Date(earliest.getTime() + m * 60_000))}
+          onPressValue={() => setPicker(true)}
+          valueHint="choisir l’heure"
+        />
+      </View>
+      <T variant="caption" color={colors.stone}>
+        {formatDeparture(value)}
+      </T>
+      <DeparturePicker
+        visible={picker}
+        focus="time"
+        title="Date et heure du retour"
+        value={value}
+        earliest={earliest}
+        latest={latest}
+        onClose={() => setPicker(false)}
+        onConfirm={(d) => {
+          onChange(d);
+          setPicker(false);
         }}
       />
     </View>

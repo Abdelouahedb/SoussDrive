@@ -16,8 +16,14 @@ export default function DriverLayout() {
     if (me.data) setUser(me.data);
   }, [me.data, setUser]);
 
-  // Course en cours ou confirmée : la position du conducteur est partagée avec le client.
-  const active = data?.find((r) => (r.status === 'MATCHED' || r.status === 'IN_PROGRESS') && r.driver?.id === user?.id);
+  // Position partagée avec le client : la course en cours (une excursion l'est jusqu'au retour),
+  // sinon la course confirmée dont le départ est le plus proche.
+  const mine = data?.filter((r) => r.driver?.id === user?.id);
+  const active =
+    mine?.find((r) => r.status === 'IN_PROGRESS') ??
+    mine
+      ?.filter((r) => r.status === 'MATCHED')
+      .sort((a, b) => new Date(a.departureAt).getTime() - new Date(b.departureAt).getTime())[0];
   useShareDriverLocation(active?.id ?? null);
 
   // Pastille : courses où le conducteur doit agir (démarrer ou terminer).

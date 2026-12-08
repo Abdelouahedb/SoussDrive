@@ -82,6 +82,20 @@ export class RequestsController {
   }
 
   @Roles('DRIVER')
+  @Post(':id/arrive')
+  @HttpCode(204)
+  arrive(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
+    return this.lifecycle.arrive(id, user.id);
+  }
+
+  @Roles('DRIVER')
+  @Post(':id/return')
+  @HttpCode(204)
+  startReturn(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
+    return this.lifecycle.startReturn(id, user.id);
+  }
+
+  @Roles('DRIVER')
   @Post(':id/complete')
   @HttpCode(204)
   complete(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {

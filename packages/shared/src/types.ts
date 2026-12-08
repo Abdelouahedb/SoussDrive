@@ -6,6 +6,7 @@ import type {
   OfferStatus,
   RequestStatus,
   Role,
+  TripType,
   VehicleType,
   WalletEntryKind,
 } from './enums.js';
@@ -48,6 +49,11 @@ export interface AuthResponse {
 }
 
 export interface QuoteDto extends MinPriceBreakdown {
+  /** `distanceKm` (hérité) est la distance d'un trajet simple ; `totalKm` est la distance facturée. */
+  tripType: TripType;
+  totalKm: number;
+  /** Durée d'un trajet simple, en minutes entières (la même valeur sert à borner l'heure du retour). */
+  durationMin: number;
   vehicleType: VehicleType;
   distanceSource: 'route' | 'estimate';
 }
@@ -66,6 +72,11 @@ export interface OfferDto {
   status: OfferStatus;
   createdAt: string;
   driver: PublicUserDto;
+  /**
+   * Offre en attente dont le conducteur a accepté depuis une course qui chevauche celle-ci
+   * (une excursion de l'un ou l'autre côté) : le client la voit, mais ne peut pas l'accepter.
+   */
+  driverUnavailable: boolean;
 }
 
 export interface RideRequestDto {
@@ -74,6 +85,15 @@ export interface RideRequestDto {
   origin: PointDto;
   destination: PointDto;
   departureAt: string;
+  tripType: TripType;
+  /** Heure de retour choisie (aller-retour), null pour un aller simple. */
+  returnAt: string | null;
+  /** Arrivée du conducteur sur place (aller-retour), null tant qu'il n'est pas arrivé. */
+  arrivedAt: string | null;
+  /** Départ du retour (aller-retour), null tant que le retour n'a pas démarré. */
+  returnStartedAt: string | null;
+  /** Durée d'un trajet simple, en minutes entières. */
+  durationMin: number | null;
   vehicleType: VehicleType;
   seats: number;
   distanceKm: number;
@@ -106,8 +126,8 @@ export interface DriverLocationDto {
   lat: number;
   lng: number;
   at: string;
-  /** Prochaine étape du conducteur : le client (avant le départ) ou la destination (pendant la course). */
-  target: 'pickup' | 'destination';
+  /** Prochaine étape : le client, la destination, le client sur place (retour) ou le point de départ (retour). */
+  target: 'pickup' | 'destination' | 'returnPickup' | 'home';
   distanceKm: number | null;
   etaMin: number | null;
 }
@@ -206,8 +226,14 @@ export const SocketEvent = {
   MESSAGE_NEW: 'message:new',
   DRIVER_LOCATION: 'driver:location',
   WALLET_UPDATED: 'wallet:updated',
+  RETURN_REMINDER: 'ride:return-reminder',
 } as const;
 export type SocketEvent = (typeof SocketEvent)[keyof typeof SocketEvent];
+
+export interface ReturnReminderDto {
+  requestId: string;
+  text: string;
+}
 
 export interface WalletEntryDto {
   id: string;

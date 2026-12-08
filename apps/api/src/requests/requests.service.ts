@@ -5,10 +5,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { isInSoussMassaBounds, OUT_OF_REGION_MESSAGE, SocketEvent, type RideRequestDto } from '@soussdrive/shared';
+import { conflictsWithExcursion, isInSoussMassaBounds, OUT_OF_REGION_MESSAGE, returnWindow, SocketEvent, type RideRequestDto } from '@soussdrive/shared';
 import type { z } from 'zod';
 import type { createRequestSchema } from '@soussdrive/shared';
 import type { AuthUser } from '../common/auth.decorators.js';
+import { formatDuration, formatHour } from '../common/format-time.js';
 import { requestInclude, toRequest } from '../common/mappers.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { GeoService } from '../pricing/geo.service.js';
@@ -60,6 +61,19 @@ export class RequestsService {
         `Le prix minimum pour ce trajet est de ${quote.minPriceMad} MAD (coût du carburant inclus).`,
       );
     }
+    if (input.tripType === 'ROUND_TRIP' && input.returnAt) {
+      const { earliest, latest } = returnWindow(input.departureAt, quote.durationMin);
+      if (input.returnAt < earliest) {
+        throw new BadRequestException(
+          `Le retour doit être au plus tôt à ${formatHour(earliest)} : le trajet dure environ ${formatDuration(quote.durationMin)} et il faut au moins 30 min sur place.`,
+        );
+      }
+      if (input.returnAt > latest) {
+        throw new BadRequestException(
+          `Le retour doit avoir lieu au plus tard 14 h après le départ, soit ${formatHour(latest)}.`,
+        );
+      }
+    }
 
     const created = await this.prisma.rideRequest.create({
       data: {
@@ -78,6 +92,9 @@ export class RequestsService {
         minPriceMad: quote.minPriceMad,
         priceMad: input.priceMad,
         note: input.note || null,
+        tripType: input.tripType,
+        returnAt: input.tripType === 'ROUND_TRIP' ? input.returnAt : null,
+        durationMin: quote.durationMin,
       },
       include: requestInclude(clientId),
     });
@@ -128,7 +145,9 @@ export class RequestsService {
       orderBy: { departureAt: 'asc' },
       take: 50,
     });
-    const dtos = rows.map((r) => toRequest(r, driverId));
+    // Une excursion et une autre course qui se chevauchent ne vont pas ensemble : on retire ces demandes.
+    const busy = await this.prisma.rideRequest.findMany({ where: { driverId, status: { in: ['MATCHED', 'IN_PROGRESS'] } } });
+    const dtos = rows.filter((r) => !busy.some((b) => conflictsWithExcursion(r, b))).map((r) => toRequest(r, driverId));
 
     // Distance routière réelle entre le conducteur et le point de départ de chaque client.
     if (opts.lat !== undefined && opts.lng !== undefined && dtos.length) {

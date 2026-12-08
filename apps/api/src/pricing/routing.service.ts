@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { estimateRoadKm, haversineKm, type LatLng, type RouteDto } from '@soussdrive/shared';
+import { estimateRoadKm, FALLBACK_SPEED_KMH, haversineKm, type LatLng, type RouteDto } from '@soussdrive/shared';
 import { config } from '../config.js';
 
 export interface RouteDistance {
@@ -13,8 +13,6 @@ export interface Leg {
   source: 'route' | 'estimate';
 }
 
-/** Vitesse moyenne utilisée pour estimer une durée quand OSRM ne répond pas (km/h). */
-const FALLBACK_SPEED_KMH = 50;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const key = (...pts: LatLng[]) => pts.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(';');
 
@@ -60,8 +58,7 @@ export class RoutingService {
         source: 'route',
       };
     } else {
-      const km = estimateRoadKm(a, b);
-      result = { distanceKm: km, durationMin: Math.round((km / FALLBACK_SPEED_KMH) * 60), coordinates: [], source: 'estimate' };
+      result = { ...this.estimate(a, b), coordinates: [] };
     }
     if (this.routeCache.size > 1000) this.routeCache.clear();
     this.routeCache.set(k, result);
@@ -92,9 +89,14 @@ export class RoutingService {
       if (typeof d === 'number') {
         return { distanceKm: round2(d / 1000), durationMin: typeof t === 'number' ? Math.round(t / 60) : null, source: 'route' };
       }
-      const km = estimateRoadKm(from, p);
-      return { distanceKm: km, durationMin: Math.round((km / FALLBACK_SPEED_KMH) * 60), source: 'estimate' };
+      return this.estimate(from, p);
     });
+  }
+
+  /** Estimation à partir de la ligne droite, sans appel réseau (la même que quand OSRM ne répond pas). */
+  estimate(a: LatLng, b: LatLng): Leg {
+    const km = estimateRoadKm(a, b);
+    return { distanceKm: km, durationMin: Math.round((km / FALLBACK_SPEED_KMH) * 60), source: 'estimate' };
   }
 
   /** Durée et distance entre deux points sans tracé ; à vol d'oiseau si très proches (< 50 m). */

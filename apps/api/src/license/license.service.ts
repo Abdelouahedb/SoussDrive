@@ -61,11 +61,15 @@ export class LicenseService {
   }
 
   /** Chemin d'une photo du dossier, pour la route réservée à l'admin. */
-  async photoPath(userId: string, photo: LicensePhoto): Promise<string> {
+  /**
+   * Nom du fichier et dossier, pour `res.sendFile(file, { root })` : avec un chemin absolu, Express répond 404
+   * dès qu'un dossier du chemin commence par un point (API installée sous `.claude` ou `~/.local`, par exemple).
+   */
+  async photoFile(userId: string, photo: LicensePhoto): Promise<{ root: string; file: string }> {
     const p = await this.prisma.driverProfile.findUnique({ where: { userId } });
     const name = p && { front: p.licenseFrontPath, back: p.licenseBackPath, selfie: p.selfiePath }[photo];
     if (!name) throw new NotFoundException('Aucune photo pour ce conducteur.');
-    return join(UPLOAD_ROOT, name);
+    return { root: UPLOAD_ROOT, file: name };
   }
 
   /** Enregistre le dossier et renvoie les noms des anciennes photos. En cas d'erreur, les photos reçues sont supprimées. */

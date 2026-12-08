@@ -1,5 +1,6 @@
 import type {
   AdjustWalletInput,
+  AdminSpotDto,
   AdminStatsDto,
   AdminUserDto,
   AdminWalletDto,
@@ -15,6 +16,10 @@ import type {
   ReviewDto,
   RideRequestDto,
   RouteDto,
+  SpotInput,
+  SpotDetailDto,
+  SpotListDto,
+  SpotUpdate,
   TopUpInput,
   WalletDto,
 } from '@soussdrive/shared';
@@ -119,6 +124,45 @@ export const useRoute = (from: Pt | null | undefined, to: Pt | null | undefined)
     staleTime: 30 * 60_000,
   });
 
+/** Arrondi à ~100 m, comme l'API pour son cache des distances : la position bouge sans relancer la requête. */
+const near = (n: number | undefined) => n?.toFixed(3);
+
+/**
+ * Lieux à découvrir, avec distance et prix minimum depuis `lat`/`lng`
+ * (sans position, ou hors de la région : depuis le centre d'Agadir, `origin.isDefault`).
+ */
+export const useSpots = (q: { lat?: number; lng?: number; sort: 'popular' | 'near' }, enabled = true) => {
+  const lat = near(q.lat);
+  const lng = near(q.lng);
+  return useQuery({
+    queryKey: ['spots', 'list', q.sort, lat, lng],
+    queryFn: () => {
+      const qs = new URLSearchParams({ sort: q.sort });
+      if (lat !== undefined && lng !== undefined) {
+        qs.set('lat', lat);
+        qs.set('lng', lng);
+      }
+      return api<SpotListDto>(`/spots?${qs.toString()}`);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  });
+};
+
+/** Un lieu, avec ses deux prix minimum depuis `origin` (null : depuis le centre d'Agadir). */
+export const useSpot = (id: string, origin: { lat: number; lng: number } | null) => {
+  const lat = near(origin?.lat);
+  const lng = near(origin?.lng);
+  return useQuery({
+    queryKey: ['spots', 'detail', id, lat, lng],
+    queryFn: () =>
+      api<SpotDetailDto>(`/spots/${id}${lat !== undefined && lng !== undefined ? `?lat=${lat}&lng=${lng}` : ''}`),
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+  });
+};
+
 export const usePricingSettings = () =>
   useQuery({ queryKey: ['pricing-settings'], queryFn: () => api<PricingSettings>('/pricing/settings') });
 
@@ -193,3 +237,67 @@ export function useRequestAction<TVars = void>(fn: (vars: TVars) => Promise<unkn
     },
   });
 }
+
+/** Lieux de Découvrir, publiés ou non, dans l'ordre « Populaires ». */
+export const useAdminSpots = () =>
+  useQuery({ queryKey: ['admin-spots'], queryFn: () => api<AdminSpotDto[]>('/admin/spots') });
+
+/** Un lieu de la liste admin (l'API n'a pas de lecture à l'unité) ; undefined s'il n'existe plus. */
+export const useAdminSpot = (id: string) => {
+  const q = useAdminSpots();
+  return { ...q, data: q.data?.find((s) => s.id === id) };
+};
+
+/**
+ * Toute écriture sur les lieux rafraîchit la liste admin et le fil Découvrir des clients.
+ * Avec `waitForRefresh`, la mutation ne se termine qu'une fois la liste à jour : l'écran qui ouvre
+ * ensuite le lieu créé le trouve déjà dans le cache. Sans (suppression), l'écran quitte la fiche
+ * tout de suite, sans montrer « ce lieu n'existe plus » le temps du rafraîchissement.
+ */
+function useSpotMutation<V, R>(fn: (v: V) => Promise<R>, waitForRefresh = true) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      const refreshed = Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-spots'] }),
+        qc.invalidateQueries({ queryKey: ['spots'] }),
+      ]);
+      return waitForRefresh ? refreshed : undefined;
+    },
+  });
+}
+
+export const useCreateSpot = () =>
+  useSpotMutation((body: SpotInput) => api<AdminSpotDto>('/admin/spots', { body }));
+
+export const useUpdateSpot = () =>
+  useSpotMutation(({ id, body }: { id: string; body: SpotUpdate }) =>
+    api<AdminSpotDto>(`/admin/spots/${id}`, { method: 'PATCH', body }),
+  );
+
+export const useDeleteSpot = () =>
+  useSpotMutation((id: string) => api<void>(`/admin/spots/${id}`, { method: 'DELETE' }), false);
+
+export const useReorderSpots = () =>
+  useSpotMutation((ids: string[]) => api<void>('/admin/spots/order', { method: 'PUT', body: { ids } }));
+
+export const useAddSpotPhoto = () =>
+  useSpotMutation(({ id, form }: { id: string; form: FormData }) =>
+    api<AdminSpotDto>(`/admin/spots/${id}/photos`, { form }),
+  );
+
+export const useUpdateSpotPhoto = () =>
+  useSpotMutation(({ id, photoId, credit }: { id: string; photoId: string; credit: string }) =>
+    api<AdminSpotDto>(`/admin/spots/${id}/photos/${photoId}`, { method: 'PATCH', body: { credit } }),
+  );
+
+export const useDeleteSpotPhoto = () =>
+  useSpotMutation(({ id, photoId }: { id: string; photoId: string }) =>
+    api<void>(`/admin/spots/${id}/photos/${photoId}`, { method: 'DELETE' }),
+  );
+
+export const useReorderSpotPhotos = () =>
+  useSpotMutation(({ id, ids }: { id: string; ids: string[] }) =>
+    api<void>(`/admin/spots/${id}/photos/order`, { method: 'PUT', body: { ids } }),
+  );

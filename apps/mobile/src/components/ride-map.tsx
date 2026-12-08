@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { RideRequestDto } from '@soussdrive/shared';
+import { excursionStep, locationVisibleToClient, type RideRequestDto } from '@soussdrive/shared';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRoute } from '@/hooks/api-hooks';
@@ -50,8 +50,21 @@ export function RideMap({ r, viewerId }: { r: RideRequestDto; viewerId?: string 
     const away = formatAway(live.distanceKm, live.etaMin, live.target === 'pickup' && isClient ? 'de vous' : 'du client');
     if (live.target === 'pickup') {
       headline = isClient ? `${r.driver?.fullName.split(' ')[0]} : ${away?.replace(/^À/, 'à')}` : away;
+    } else if (live.target === 'returnPickup') {
+      // Le conducteur revient chercher le client sur le lieu de l'excursion.
+      if (live.distanceKm !== null && live.distanceKm < 0.2) {
+        headline = isClient ? 'Votre conducteur est sur place.' : 'Vous êtes sur place.';
+      } else {
+        const eta = live.etaMin !== null ? `environ ${formatDuration(live.etaMin)}` : 'bientôt';
+        headline = isClient
+          ? `Votre conducteur revient vous chercher à ${r.destination.label} : ${eta}`
+          : `Retour vers ${r.destination.label} : ${eta}`;
+        sub = live.distanceKm !== null ? `Encore ${formatKm(live.distanceKm)}` : null;
+      }
     } else {
-      headline = `Arrivée à ${r.destination.label} ${live.etaMin !== null ? `dans environ ${formatDuration(live.etaMin)}` : 'bientôt'}`;
+      // Aller : la destination ; retour à la maison : le point de départ du client.
+      const place = live.target === 'home' ? r.origin.label : r.destination.label;
+      headline = `Arrivée à ${place} ${live.etaMin !== null ? `dans environ ${formatDuration(live.etaMin)}` : 'bientôt'}`;
       sub = live.distanceKm !== null ? `Encore ${formatKm(live.distanceKm)}` : null;
     }
     sub = [sub, `Position mise à jour à ${formatTime(live.at)}`].filter(Boolean).join('. ');
@@ -59,8 +72,11 @@ export function RideMap({ r, viewerId }: { r: RideRequestDto; viewerId?: string 
     headline = formatAway(approach.data.distanceKm, approach.data.durationMin, 'du client');
     sub = 'Distance par la route depuis votre position actuelle.';
   } else if ((r.status === 'MATCHED' || r.status === 'IN_PROGRESS') && (isClient || isAssignedDriver)) {
+    const hiddenAtSpot = excursionStep(r) === 'atSpot' && !locationVisibleToClient(r, new Date());
     sub = isClient
-      ? 'La position du conducteur apparaîtra ici dès qu’il partagera sa localisation.'
+      ? hiddenAtSpot
+        ? 'La position du conducteur apparaîtra 30 min avant le retour.'
+        : 'La position du conducteur apparaîtra ici dès qu’il partagera sa localisation.'
       : 'Votre position est partagée avec le client tant que l’app est ouverte.';
   }
 

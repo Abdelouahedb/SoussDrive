@@ -1,5 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { canStartRide, fromCentimes, SocketEvent, splitFare, startAllowedFrom, toCentimes, type LatLng } from '@soussdrive/shared';
+import { canStartRide, driverTarget, fromCentimes, locationVisibleToClient, SocketEvent, splitFare, startAllowedFrom, toCentimes, type LatLng } from '@soussdrive/shared';
+import type { Prisma } from '../generated/prisma/client.js';
+import { formatHour } from '../common/format-time.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../pricing/routing.service.js';
 import { SettingsService } from '../pricing/settings.service.js';
@@ -43,19 +45,26 @@ export class LifecycleService {
     // Au plus une mise à jour toutes les 5 secondes.
     if (ride.driverLocatedAt && Date.now() - ride.driverLocatedAt.getTime() < 5000) return;
 
-    const target = ride.status === 'MATCHED' ? { lat: ride.originLat, lng: ride.originLng } : { lat: ride.destLat, lng: ride.destLng };
-    const leg = await this.routing.leg(pos, target);
+    // Départ et maison : le point de départ du client ; destination et retour : le lieu de l'excursion.
+    const goal = driverTarget(ride);
+    const target = goal === 'pickup' || goal === 'home' ? { lat: ride.originLat, lng: ride.originLng } : { lat: ride.destLat, lng: ride.destLng };
+    // Pendant l'attente sur place, le client ne voit pas où est le conducteur (voir locationVisibleToClient) :
+    // pas d'appel à OSRM toutes les 5 secondes, l'estimation en ligne droite suffit à l'écran du conducteur.
+    const now = new Date();
+    const visible = locationVisibleToClient(ride, now);
+    const leg = visible ? await this.routing.leg(pos, target) : this.routing.estimate(pos, target);
     await this.prisma.rideRequest.update({
       where: { id },
       data: {
         driverLat: pos.lat,
         driverLng: pos.lng,
-        driverLocatedAt: new Date(),
+        driverLocatedAt: now,
         driverDistanceKm: leg.distanceKm,
         driverEtaMin: leg.durationMin,
       },
     });
-    this.realtime.toUsers([ride.clientId, driverId], SocketEvent.DRIVER_LOCATION, {
+    const recipients = visible ? [ride.clientId, driverId] : [driverId];
+    this.realtime.toUsers(recipients, SocketEvent.DRIVER_LOCATION, {
       requestId: id,
       lat: pos.lat,
       lng: pos.lng,
@@ -68,15 +77,28 @@ export class LifecycleService {
     // Pas de démarrage la veille : au plus tôt 1 h avant l'heure prévue (voir START_EARLY_MIN).
     const ride = await this.prisma.rideRequest.findUnique({ where: { id }, select: { departureAt: true } });
     if (ride && !canStartRide(ride.departureAt)) {
-      const from = startAllowedFrom(ride.departureAt).toLocaleTimeString('fr-MA', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Africa/Casablanca',
-      });
+      const from = formatHour(startAllowedFrom(ride.departureAt));
       throw new ConflictException(`Trop tôt : vous pourrez démarrer la course à partir de ${from}.`);
     }
+    // Une seule excursion à la fois : on ne démarre rien tant que la précédente n'est pas terminée.
+    const running = await this.prisma.rideRequest.count({
+      where: { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', id: { not: id } },
+    });
+    if (running) throw new ConflictException('Terminez d’abord votre excursion en cours.');
     await this.transition(id, { driverId, status: 'MATCHED' }, { status: 'IN_PROGRESS', startedAt: new Date() },
       'La course ne peut pas démarrer : elle n’est pas confirmée ou a déjà commencé.');
+  }
+
+  /** Excursion : le conducteur signale son arrivée sur place, le temps d'attente commence. */
+  async arrive(id: string, driverId: string) {
+    await this.transition(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: null }, { arrivedAt: new Date() },
+      'L’arrivée sur place ne peut pas être signalée : ce n’est pas une excursion en cours, ou elle est déjà signalée.');
+  }
+
+  /** Excursion : le conducteur repart avec le client vers le point de départ. */
+  async startReturn(id: string, driverId: string) {
+    await this.transition(id, { driverId, status: 'IN_PROGRESS', tripType: 'ROUND_TRIP', arrivedAt: { not: null }, returnStartedAt: null },
+      { returnStartedAt: new Date() }, 'Le retour ne peut pas commencer : signalez d’abord votre arrivée sur place.');
   }
 
   async complete(id: string, driverId: string) {
@@ -150,8 +172,8 @@ export class LifecycleService {
 
   private async transition(
     id: string,
-    where: { driverId: string; status: 'MATCHED' | 'IN_PROGRESS' },
-    data: { status: 'IN_PROGRESS' | 'COMPLETED'; startedAt?: Date; completedAt?: Date } & Partial<typeof CLEAR_LOCATION>,
+    where: Prisma.RideRequestWhereInput,
+    data: Prisma.RideRequestUpdateManyMutationInput,
     conflictMessage: string,
   ) {
     const exists = await this.prisma.rideRequest.count({ where: { id } });

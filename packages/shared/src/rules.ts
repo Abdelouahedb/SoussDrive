@@ -51,3 +51,16 @@ export const TOPUP_PRESETS_MAD = [50, 100, 200] as const;
 export const LOW_BALANCE_MAD = 20;
 /** Montant maximum d'un ajustement manuel par l'administrateur. */
 export const ADJUST_MAX_MAD = 5000;
+
+/** Excursion aller-retour : le retour est demandé au plus tôt 30 min après l'arrivée prévue sur place. */
+export const RETURN_MIN_ON_SITE_MIN = 30;
+/** ... et au plus tard 14 h après l'heure de départ. */
+export const RETURN_MAX_AFTER_MIN = 14 * 60;
+/** Temps sur place proposé par défaut (3 h). */
+export const DEFAULT_ON_SITE_MIN = 180;
+/** Rappel au conducteur 45 min avant l'heure du retour. */
+export const DRIVER_REMINDER_BEFORE_MIN = 45;
+/** Rappel au client 30 min avant l'heure du retour. */
+export const CLIENT_REMINDER_BEFORE_MIN = 30;
+/** Pendant l'attente, la position du conducteur n'est visible du client que 30 min avant le retour. */
+export const RETURN_LOCATION_VISIBLE_BEFORE_MIN = 30;

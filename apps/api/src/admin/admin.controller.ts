@@ -64,7 +64,8 @@ export class AdminController {
     @Param('photo', licensePhotoParam) photo: z.output<typeof licensePhotoParam.schema>,
     @Res() res: Response,
   ) {
-    res.sendFile(await this.license.photoPath(id, photo));
+    const { root, file } = await this.license.photoFile(id, photo);
+    res.sendFile(file, { root });
   }
 
   @Get('settings')

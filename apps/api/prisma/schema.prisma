@@ -45,6 +45,11 @@ enum LicenseRejectReason {
   INVALID_LICENSE
 }
 
+enum TripType {
+  ONE_WAY
+  ROUND_TRIP
+}
+
 enum RequestStatus {
   OPEN
   MATCHED
@@ -166,6 +171,20 @@ model RideRequest {
   finalPriceMad Int?
   note          String?
   status        RequestStatus @default(OPEN)
+
+  tripType        TripType  @default(ONE_WAY)
+  /// Heure de retour prévue (aller-retour uniquement).
+  returnAt        DateTime?
+  /// Le conducteur est arrivé sur le lieu (aller-retour uniquement).
+  arrivedAt       DateTime?
+  /// Le conducteur est reparti avec le client (aller-retour uniquement).
+  returnStartedAt DateTime?
+  /// Durée d'un trajet simple en minutes (OSRM, ou estimation), enregistrée à la publication.
+  /// Sert à la fenêtre de retour et aux plages d'occupation du conducteur.
+  durationMin     Int?
+  /// Rappels du retour envoyés au conducteur et au client.
+  driverReminderSentAt DateTime?
+  clientReminderSentAt DateTime?
 
   /// Dernière position partagée par le conducteur choisi (pendant MATCHED et IN_PROGRESS uniquement).
   driverLat        Float?
@@ -333,4 +352,38 @@ model Settings {
   motoBaseFareMad     Float
   commissionRate      Float
   updatedAt           DateTime @updatedAt
+}
+
+/// Lieu à découvrir dans le Souss (catalogue géré par l'admin).
+model Spot {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String
+  city        String
+  province    String
+  lat         Float
+  lng         Float
+  crowdNote   String
+  description String
+  /// Ordre « Populaires » : 1 = premier.
+  rank        Int
+  published   Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  photos      SpotPhoto[]
+
+  @@index([published, rank])
+}
+
+model SpotPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  spotId    String   @db.Uuid
+  /// Nom de base des fichiers dans UPLOAD_ROOT/spots (une taille 1600 px et une taille 800 px).
+  file      String
+  position  Int
+  /// Crédit affiché sous la photo, par exemple « Photo : X, CC BY-SA 4.0, Wikimedia Commons ».
+  credit    String?
+  createdAt DateTime @default(now())
+  spot      Spot     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@index([spotId, position])
 }

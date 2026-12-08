@@ -10,6 +10,7 @@ import { offerInclude, toOffer } from '../common/mappers.js';
 import { SettingsService } from '../pricing/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { conflictMessage, driversWithExcursionConflict, findExcursionConflict } from './availability.js';
 
 @Injectable()
 export class OffersService {
@@ -44,6 +45,9 @@ export class OffersService {
     if (priceMad < request.priceMad) {
       throw new BadRequestException(`Vous pouvez accepter ${request.priceMad} MAD ou proposer plus, pas moins.`);
     }
+
+    const conflict = await findExcursionConflict(this.prisma, driverId, request);
+    if (conflict) throw new ConflictException(conflictMessage(request, conflict));
 
     // La commission est prélevée sur le solde à la confirmation : le solde doit déjà la couvrir à ce prix.
     const required = requiredBalanceCentimes(priceMad, (await this.settings.get()).commissionRate);
@@ -83,7 +87,11 @@ export class OffersService {
     this.realtime.toUsers([offer.request.clientId], SocketEvent.OFFER_UPDATED, { requestId: offer.requestId });
   }
 
-  /** Offres reçues sur une demande, visibles par le client qui l'a publiée. Les moins chères d'abord. */
+  /**
+   * Offres reçues sur une demande, visibles par le client qui l'a publiée. Les moins chères d'abord.
+   * Une offre dont le conducteur a pris depuis une course qui chevauche celle-ci reste listée, marquée
+   * indisponible : elle redevient acceptable si cette course est annulée.
+   */
   async listForRequest(requestId: string, clientId: string): Promise<OfferDto[]> {
     const request = await this.prisma.rideRequest.findUnique({ where: { id: requestId } });
     if (!request) throw new NotFoundException('Cette demande n’existe pas.');
@@ -93,7 +101,9 @@ export class OffersService {
       include: offerInclude,
       orderBy: [{ priceMad: 'asc' }, { createdAt: 'asc' }],
     });
-    return offers.map(toOffer);
+    const pending = offers.filter((o) => o.status === 'PENDING').map((o) => o.driverId);
+    const busy = request.status === 'OPEN' ? await driversWithExcursionConflict(this.prisma, pending, request) : new Set<string>();
+    return offers.map((o) => toOffer(o, o.status === 'PENDING' && busy.has(o.driverId)));
   }
 
   /**
@@ -122,6 +132,14 @@ export class OffersService {
         data: { status: 'ACCEPTED' },
       });
       if (!accepted.count) throw new ConflictException('Le conducteur a retiré cette offre.');
+
+      // Deux acceptations du même conducteur s'attendent ici : la seconde voit la course déjà confirmée
+      // par la première (READ COMMITTED : nouvelle photographie des données à chaque requête).
+      await tx.$queryRaw`SELECT 1 FROM "DriverProfile" WHERE "userId" = ${offer.driverId} FOR UPDATE`;
+      const ride = await tx.rideRequest.findUniqueOrThrow({ where: { id: offer.requestId } });
+      if (await findExcursionConflict(tx, offer.driverId, ride)) {
+        throw new ConflictException('Ce conducteur n’est plus disponible à cette heure-là. Choisissez une autre offre.');
+      }
 
       const losing = await tx.offer.findMany({
         where: { requestId: offer.requestId, status: 'PENDING' },
