@@ -89,6 +89,14 @@ describe('Parcours d’une course (e2e)', () => {
       destination: { label: 'Taroudant', lat: 30.4703, lng: -8.877 },
       vehicleType: 'CAR',
     };
+    // Profil : le numéro se modifie, il est validé, et un numéro déjà pris est refusé.
+    const newPhone = phone(9);
+    const changed = await http().patch('/users/me').set(auth(client)).send({ phone: newPhone.replace('+212', '0') }).expect(200);
+    expect(changed.body.phone).toBe(newPhone);
+    await http().patch('/users/me').set(auth(client)).send({ phone: '12345' }).expect(400);
+    await http().patch('/users/me').set(auth(d1)).send({ phone: newPhone }).expect(409);
+    await http().post('/auth/login').send({ phone: newPhone, password: 'motdepasse1' }).expect(200);
+
     const quote = await http().post('/pricing/quote').set(auth(client)).send(trip).expect(200);
     expect(quote.body.minPriceMad).toBeGreaterThan(0);
 
@@ -154,8 +162,28 @@ describe('Parcours d’une course (e2e)', () => {
       .send({ priceMad: body.priceMad + 20, message: 'Je pars à l’heure.' })
       .expect(201);
 
+    // Une offre en attente ne peut qu'augmenter ; la même hausse envoyée deux fois en même temps ne passe qu'une fois
+    // (l'autre reçoit 409 si les deux se croisent, 400 si elle arrive après : le prix n'est plus supérieur).
+    await http().post(`/requests/${id}/offers`).set(auth(d2)).send({ priceMad: body.priceMad + 20 }).expect(400);
+    const raises = await Promise.all([
+      http().post(`/requests/${id}/offers`).set(auth(d2)).send({ priceMad: body.priceMad + 25 }),
+      http().post(`/requests/${id}/offers`).set(auth(d2)).send({ priceMad: body.priceMad + 25 }),
+    ]);
+    const statuses = raises.map((x) => x.status).sort((x, y) => x - y);
+    expect(statuses[0]).toBe(201);
+    expect([400, 409]).toContain(statuses[1]);
+    const o2Price = body.priceMad + 25;
+
     const offers = await http().get(`/requests/${id}/offers`).set(auth(client)).expect(200);
     expect(offers.body).toHaveLength(2);
+    expect(offers.body.find((o: { id: string }) => o.id === o2.body.id).priceMad).toBe(o2Price);
+
+    // Historique des propositions du conducteur, avec le trajet.
+    const history = await http().get('/offers/mine').set(auth(d1)).expect(200);
+    expect(history.body).toEqual([
+      expect.objectContaining({ id: o1.body.id, status: 'PENDING', request: expect.objectContaining({ id, originLabel: 'Agadir' }) }),
+    ]);
+    await http().get('/offers/mine').set(auth(client)).expect(403);
 
     // Pas de contact avant l'acceptation : la messagerie est fermée.
     await http().post(`/requests/${id}/messages`).set(auth(client)).send({ body: 'Salut' }).expect(409);
@@ -167,7 +195,10 @@ describe('Parcours d’une course (e2e)', () => {
     ]);
     expect([a.status, b.status].sort()).toEqual([204, 409]);
     const winner = a.status === 204 ? d1 : d2;
-    const winnerPrice = a.status === 204 ? o1.body.priceMad : o2.body.priceMad;
+    const winnerPrice = a.status === 204 ? o1.body.priceMad : o2Price;
+    // L'offre perdante apparaît fermée dans l'historique de son conducteur.
+    const loserHistory = await http().get('/offers/mine').set(auth(winner === d1 ? d2 : d1)).expect(200);
+    expect(loserHistory.body[0].status).toBe('CLOSED');
 
     const matched = await http().get(`/requests/${id}`).set(auth(client)).expect(200);
     expect(matched.body.status).toBe('MATCHED');
@@ -235,7 +266,15 @@ describe('Parcours d’une course (e2e)', () => {
     // Départ dans 2 h : trop tôt pour démarrer (au plus tôt 1 h avant).
     await http().post(`/requests/${id}/start`).set(auth(winner)).expect(409);
     await prisma.rideRequest.update({ where: { id }, data: { departureAt: new Date(Date.now() + 30 * 60_000) } });
+    // Le client ne confirme le début qu'une fois la course démarrée par le conducteur.
+    await http().post(`/requests/${id}/confirm-start`).set(auth(client)).expect(409);
     await http().post(`/requests/${id}/start`).set(auth(winner)).expect(204);
+    await http().post(`/requests/${id}/confirm-start`).set(auth(winner)).expect(403);
+    await http().post(`/requests/${id}/confirm-start`).set(auth(client)).expect(204);
+    await http().post(`/requests/${id}/confirm-start`).set(auth(client)).expect(409);
+    const started = await http().get(`/requests/${id}`).set(auth(winner)).expect(200);
+    expect(started.body.startedAt).not.toBeNull();
+    expect(started.body.startConfirmedAt).not.toBeNull();
     await http().post(`/requests/${id}/confirm`).set(auth(client)).expect(409);
     await http().post(`/requests/${id}/complete`).set(auth(winner)).expect(204);
     await http().post(`/requests/${id}/confirm`).set(auth(client)).expect(204);

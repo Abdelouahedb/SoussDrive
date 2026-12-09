@@ -1,4 +1,5 @@
 import type {
+  DriverOfferDto,
   MeDto,
   OfferDto,
   PublicUserDto,
@@ -67,6 +68,43 @@ export function toOffer(o: OfferRow, driverUnavailable = false): OfferDto {
   };
 }
 
+export const driverOfferInclude = {
+  request: {
+    select: {
+      id: true,
+      status: true,
+      tripType: true,
+      originLabel: true,
+      destLabel: true,
+      departureAt: true,
+      priceMad: true,
+      client: { select: publicUserSelect },
+    },
+  },
+} satisfies Prisma.OfferInclude;
+
+export function toDriverOffer(o: Prisma.OfferGetPayload<{ include: typeof driverOfferInclude }>): DriverOfferDto {
+  const r = o.request;
+  return {
+    id: o.id,
+    priceMad: o.priceMad,
+    message: o.message,
+    status: o.status,
+    createdAt: o.createdAt.toISOString(),
+    updatedAt: o.updatedAt.toISOString(),
+    request: {
+      id: r.id,
+      status: r.status,
+      tripType: r.tripType,
+      originLabel: r.originLabel,
+      destLabel: r.destLabel,
+      departureAt: r.departureAt.toISOString(),
+      priceMad: r.priceMad,
+      client: toPublicUser(r.client),
+    },
+  };
+}
+
 /** Relations à charger pour construire un RideRequestDto du point de vue de `viewerId`. */
 export function requestInclude(viewerId: string) {
   return {
@@ -124,6 +162,7 @@ export function toRequest(r: RequestRow, viewerId: string, now: Date = new Date(
     durationMin: r.durationMin,
     createdAt: r.createdAt.toISOString(),
     startedAt: r.startedAt?.toISOString() ?? null,
+    startConfirmedAt: r.startConfirmedAt?.toISOString() ?? null,
     completedAt: r.completedAt?.toISOString() ?? null,
     confirmedAt: r.confirmedAt?.toISOString() ?? null,
     client: toPublicUser(r.client),

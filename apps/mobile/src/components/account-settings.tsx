@@ -9,13 +9,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { api, ApiError, session } from '@/lib/api';
 import { fieldErrors } from '@/lib/form';
+import { formatPhone, formatPhoneInput } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, space } from '@/theme/tokens';
 import { Stepper } from './pickers';
 import { Button, Card, ErrorText, Field, T } from './ui';
 
 /**
- * « Mon compte » : modifier son nom (et son véhicule pour un conducteur), puis son mot de passe.
+ * « Mon compte » : modifier son nom, son numéro (et son véhicule pour un conducteur), puis son mot de passe.
  * Chaque bloc reste replié tant qu'on ne le touche pas, pour garder le profil lisible.
  */
 export function AccountSettings({ user }: { user: MeDto }) {
@@ -43,6 +44,7 @@ function InfoForm({ user, onDone }: { user: MeDto; onDone: () => void }) {
   const { setUser } = useAuth();
   const v = user.vehicle;
   const [fullName, setFullName] = useState(user.fullName);
+  const [phone, setPhone] = useState(formatPhone(user.phone));
   const [model, setModel] = useState(v?.model ?? '');
   const [plate, setPlate] = useState(v?.plate ?? '');
   const [seats, setSeats] = useState(v?.seats ?? 1);
@@ -54,6 +56,7 @@ function InfoForm({ user, onDone }: { user: MeDto; onDone: () => void }) {
     setError(null);
     const body = {
       fullName,
+      phone,
       ...(v ? { vehicle: { type: v.type, model, plate, seats: v.type === 'MOTO' ? 1 : seats } } : {}),
     };
     const parsed = updateProfileSchema.safeParse(body);
@@ -77,6 +80,16 @@ function InfoForm({ user, onDone }: { user: MeDto; onDone: () => void }) {
   return (
     <View style={{ gap: space.md }}>
       <Field label="Nom complet" value={fullName} onChangeText={setFullName} autoComplete="name" error={errors.fullName} />
+      <Field
+        label="Numéro de téléphone"
+        value={phone}
+        onChangeText={(t) => setPhone(formatPhoneInput(t))}
+        maxLength={18}
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        hint="Il sert à vous connecter : utilisez le nouveau numéro la prochaine fois."
+        error={errors.phone}
+      />
       {v ? (
         <>
           <Field label="Modèle du véhicule" value={model} onChangeText={setModel} error={errors.model} />

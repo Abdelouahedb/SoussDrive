@@ -20,6 +20,7 @@ const CLEAR_LOCATION = {
 /**
  * Déroulement de la course une fois le conducteur choisi :
  * MATCHED → (conducteur) start → IN_PROGRESS → (conducteur) complete → COMPLETED → (client) confirm → CONFIRMED
+ * Pendant IN_PROGRESS, le client confirme aussi le début (confirm-start) : début et fin sont validés des deux côtés.
  * Chaque étape est une mise à jour conditionnelle : un double clic ou une étape sautée est refusé.
  */
 @Injectable()
@@ -87,6 +88,15 @@ export class LifecycleService {
     if (running) throw new ConflictException('Terminez d’abord votre excursion en cours.');
     await this.transition(id, { driverId, status: 'MATCHED' }, { status: 'IN_PROGRESS', startedAt: new Date() },
       'La course ne peut pas démarrer : elle n’est pas confirmée ou a déjà commencé.');
+  }
+
+  /**
+   * Le client confirme à son tour le début de la course, une fois à bord : le départ est alors validé
+   * par les deux participants (startedAt côté conducteur, startConfirmedAt côté client).
+   */
+  async confirmStart(id: string, clientId: string) {
+    await this.transition(id, { clientId, status: 'IN_PROGRESS', startConfirmedAt: null }, { startConfirmedAt: new Date() },
+      'Le début ne peut pas être confirmé : le conducteur n’a pas démarré la course, ou c’est déjà fait.');
   }
 
   /** Excursion : le conducteur signale son arrivée sur place, le temps d'attente commence. */

@@ -55,6 +55,8 @@ export const refreshSchema = z.object({ refreshToken: z.string().min(10) });
 
 export const updateProfileSchema = z.object({
   fullName: z.string().trim().min(3, 'Entrez votre nom complet.').max(80).optional(),
+  /** Nouveau numéro : il sert aussi d'identifiant de connexion. */
+  phone: phoneSchema.optional(),
   email: z.email('Adresse e-mail invalide.').optional(),
   vehicle: z
     .object({
