@@ -6,6 +6,7 @@ import type {
   AdminWalletDto,
   CommissionDto,
   DriverEarningsDto,
+  DriverOfferDto,
   DriverWalletRowDto,
   MessageDto,
   OfferDto,
@@ -58,6 +59,14 @@ export const useDriverRides = () =>
   useQuery({
     queryKey: ['requests', 'driver'],
     queryFn: () => api<RideRequestDto[]>('/requests/driver'),
+    refetchInterval: POLL,
+  });
+
+/** Historique des propositions du conducteur (tous statuts). */
+export const useMyOffers = () =>
+  useQuery({
+    queryKey: ['offers', 'mine'],
+    queryFn: () => api<DriverOfferDto[]>('/offers/mine'),
     refetchInterval: POLL,
   });
 

@@ -26,11 +26,17 @@ export class UsersService {
     if (data.vehicle && user.role !== 'DRIVER') throw new BadRequestException('Seuls les conducteurs ont un véhicule.');
     const v = data.vehicle;
     const emailChanged = data.email !== undefined && data.email.toLowerCase() !== user.email;
+    const phoneChanged = data.phone !== undefined && data.phone !== user.phone;
+    if (phoneChanged) {
+      const taken = await this.prisma.user.count({ where: { phone: data.phone, id: { not: id } } });
+      if (taken) throw new ConflictException('Ce numéro de téléphone est déjà utilisé.');
+    }
     try {
       await this.prisma.user.update({
         where: { id },
         data: {
           fullName: data.fullName,
+          phone: phoneChanged ? data.phone : undefined,
           email: data.email?.toLowerCase(),
           // Nouvelle adresse = nouvelle vérification.
           ...(emailChanged
@@ -48,7 +54,10 @@ export class UsersService {
       });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        throw new ConflictException('Cette adresse e-mail est déjà utilisée.');
+        // Deux comptes qui prennent le même numéro ou la même adresse au même moment.
+        throw new ConflictException(
+          phoneChanged ? 'Ce numéro de téléphone ou cette adresse e-mail est déjà utilisé.' : 'Cette adresse e-mail est déjà utilisée.',
+        );
       }
       throw err;
     }

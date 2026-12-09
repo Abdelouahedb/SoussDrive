@@ -5,8 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { fromCentimes, requiredBalanceCentimes, SocketEvent, type OfferDto } from '@soussdrive/shared';
-import { offerInclude, toOffer } from '../common/mappers.js';
+import { fromCentimes, requiredBalanceCentimes, SocketEvent, type DriverOfferDto, type OfferDto } from '@soussdrive/shared';
+import { driverOfferInclude, offerInclude, toDriverOffer, toOffer } from '../common/mappers.js';
+import { Prisma, type Offer } from '../generated/prisma/client.js';
 import { SettingsService } from '../pricing/settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
@@ -64,16 +65,44 @@ export class OffersService {
       where: { requestId_driverId: { requestId, driverId } },
     });
     if (existing?.status === 'ACCEPTED') throw new ConflictException('Votre offre a déjà été acceptée.');
+    // Une offre en attente ne peut qu'augmenter : le client l'a peut-être déjà comparée aux autres.
+    if (existing?.status === 'PENDING' && priceMad <= existing.priceMad) {
+      throw new BadRequestException(`Le nouveau prix doit être supérieur à votre offre actuelle (${existing.priceMad} MAD).`);
+    }
 
-    const offer = await this.prisma.offer.upsert({
-      where: { requestId_driverId: { requestId, driverId } },
-      update: { priceMad, message: message || null, status: 'PENDING' },
-      create: { requestId, driverId, priceMad, message: message || null },
-      include: offerInclude,
-    });
+    const offer = existing ? await this.replace(existing, priceMad, message) : await this.create(requestId, driverId, priceMad, message);
     await this.prisma.dismissal.deleteMany({ where: { requestId, driverId } });
     this.realtime.toUsers([request.clientId], SocketEvent.OFFER_NEW, { requestId, offerId: offer.id });
     return toOffer(offer);
+  }
+
+  /**
+   * Remplace l'offre existante, à condition qu'elle n'ait pas changé depuis sa lecture (même statut, même prix).
+   * Deux modifications simultanées, ou une modification pendant que le client accepte : une seule passe,
+   * l'autre reçoit un conflit au lieu d'écraser la première sans le savoir.
+   */
+  private async replace(existing: Offer, priceMad: number, message?: string) {
+    const { count } = await this.prisma.offer.updateMany({
+      where: { id: existing.id, status: existing.status, priceMad: existing.priceMad },
+      data: { priceMad, message: message || null, status: 'PENDING' },
+    });
+    if (!count) throw new ConflictException('Votre offre vient de changer (modifiée ou acceptée entre-temps). Rechargez la demande.');
+    return this.prisma.offer.findUniqueOrThrow({ where: { id: existing.id }, include: offerInclude });
+  }
+
+  /** Première offre du conducteur : la contrainte d'unicité (une offre par conducteur et par demande) tranche les doubles envois. */
+  private async create(requestId: string, driverId: string, priceMad: number, message?: string) {
+    try {
+      return await this.prisma.offer.create({
+        data: { requestId, driverId, priceMad, message: message || null },
+        include: offerInclude,
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Votre offre vient d’être envoyée depuis un autre appareil. Rechargez la demande.');
+      }
+      throw err;
+    }
   }
 
   async withdraw(offerId: string, driverId: string): Promise<void> {
@@ -85,6 +114,17 @@ export class OffersService {
     });
     if (!count) throw new ConflictException('Cette offre ne peut plus être retirée.');
     this.realtime.toUsers([offer.request.clientId], SocketEvent.OFFER_UPDATED, { requestId: offer.requestId });
+  }
+
+  /** Historique des propositions du conducteur, tous statuts confondus, les plus récentes d'abord. */
+  async listForDriver(driverId: string): Promise<DriverOfferDto[]> {
+    const offers = await this.prisma.offer.findMany({
+      where: { driverId },
+      include: driverOfferInclude,
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+    });
+    return offers.map(toDriverOffer);
   }
 
   /**
@@ -127,11 +167,12 @@ export class OffersService {
       });
       if (!req.count) throw new ConflictException('Cette demande a déjà un conducteur ou a été annulée.');
 
+      // Même prix que celui lu plus haut : si le conducteur vient de le modifier, le client doit revoir l'offre.
       const accepted = await tx.offer.updateMany({
-        where: { id: offerId, status: 'PENDING' },
+        where: { id: offerId, status: 'PENDING', priceMad: offer.priceMad },
         data: { status: 'ACCEPTED' },
       });
-      if (!accepted.count) throw new ConflictException('Le conducteur a retiré cette offre.');
+      if (!accepted.count) throw new ConflictException('Le conducteur a modifié ou retiré cette offre. Rechargez les offres.');
 
       // Deux acceptations du même conducteur s'attendent ici : la seconde voit la course déjà confirmée
       // par la première (READ COMMITTED : nouvelle photographie des données à chaque requête).

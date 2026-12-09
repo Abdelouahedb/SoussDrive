@@ -133,6 +133,7 @@ function ClientActions({ r }: { r: RideRequestDto }) {
   const offers = useOffers(r.id, r.status === 'OPEN');
   const cancel = useRequestAction(() => api(`/requests/${r.id}/cancel`, { method: 'POST' }), r.id);
   const confirm = useRequestAction(() => api(`/requests/${r.id}/confirm`, { method: 'POST' }), r.id);
+  const confirmStart = useRequestAction(() => api(`/requests/${r.id}/confirm-start`, { method: 'POST' }), r.id);
   const step = excursionStep(r);
 
   const askCancel = async () => {
@@ -168,6 +169,23 @@ function ClientActions({ r }: { r: RideRequestDto }) {
           </T>
           <PersonRow person={r.driver} />
           <ContactBar r={r} />
+        </Card>
+      ) : null}
+
+      {r.status === 'IN_PROGRESS' && !r.startConfirmedAt ? (
+        <Card style={{ borderColor: colors.saffron, borderWidth: 1.5 }}>
+          <T variant="bodyStrong">Êtes-vous à bord ?</T>
+          <T variant="small" color={colors.stone}>
+            Le conducteur a démarré la course. Confirmez le départ de votre côté.
+          </T>
+          <Button
+            label="Confirmer le départ"
+            kind="success"
+            icon="checkmark-circle"
+            onPress={() => confirmStart.mutate()}
+            loading={confirmStart.isPending}
+          />
+          <ActionError error={confirmStart.error} />
         </Card>
       ) : null}
 
@@ -328,7 +346,7 @@ function DriverActions({ r }: { r: RideRequestDto }) {
             <>
               <T variant="bodyStrong">Votre offre : {myOffer!.priceMad} MAD</T>
               <T variant="small" color={colors.stone}>
-                En attente de la réponse du client. Vous pouvez modifier votre prix ou retirer l’offre.
+                En attente de la réponse du client. Vous pouvez augmenter votre prix ou retirer l’offre.
               </T>
             </>
           ) : myOffer?.status === 'DECLINED' ? (
@@ -353,13 +371,22 @@ function DriverActions({ r }: { r: RideRequestDto }) {
             <>
               <View style={styles.between}>
                 <Price value={price} size="md" />
-                <Stepper label="votre prix" value={price} onChange={setPrice} min={r.priceMad} max={r.priceMad * 3} step={1} hideValue />
+                {/* Une offre en attente ne peut qu'augmenter (le serveur le vérifie aussi). */}
+                <Stepper
+                  label="votre prix"
+                  value={price}
+                  onChange={setPrice}
+                  min={pending ? myOffer!.priceMad : r.priceMad}
+                  max={r.priceMad * 3}
+                  step={1}
+                  hideValue
+                />
               </View>
               <Button
-                label={pending ? 'Modifier mon offre' : `Proposer ${price} MAD`}
+                label={pending ? `Augmenter à ${price} MAD` : `Proposer ${price} MAD`}
                 onPress={() => sendOffer(price)}
                 loading={submit.isPending}
-                disabled={pending && price === myOffer?.priceMad}
+                disabled={pending && price <= myOffer!.priceMad}
               />
             </>
           ) : (
@@ -399,6 +426,13 @@ function DriverActions({ r }: { r: RideRequestDto }) {
           <Button label="Me désister" kind="danger" onPress={askRelease} loading={release.isPending} />
           <ActionError error={start.error ?? release.error} />
         </Card>
+      ) : null}
+
+      {isMine && r.status === 'IN_PROGRESS' ? (
+        <Pill
+          tone={r.startConfirmedAt ? 'argan' : 'saffron'}
+          label={r.startConfirmedAt ? 'Départ confirmé par le client' : 'Départ pas encore confirmé par le client'}
+        />
       ) : null}
 
       {isMine && r.status === 'IN_PROGRESS' && step === 'outbound' ? (

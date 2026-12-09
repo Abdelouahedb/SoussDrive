@@ -79,6 +79,27 @@ export interface OfferDto {
   driverUnavailable: boolean;
 }
 
+/** Une proposition envoyée par le conducteur, avec la course demandée (historique, toutes les offres). */
+export interface DriverOfferDto {
+  id: string;
+  priceMad: number;
+  message: string | null;
+  status: OfferStatus;
+  createdAt: string;
+  updatedAt: string;
+  request: {
+    id: string;
+    status: RequestStatus;
+    tripType: TripType;
+    originLabel: string;
+    destLabel: string;
+    departureAt: string;
+    /** Prix demandé par le client. */
+    priceMad: number;
+    client: PublicUserDto;
+  };
+}
+
 export interface RideRequestDto {
   id: string;
   status: RequestStatus;
@@ -103,6 +124,8 @@ export interface RideRequestDto {
   note: string | null;
   createdAt: string;
   startedAt: string | null;
+  /** Le client a confirmé le début de la course (le conducteur l'a démarrée : startedAt). */
+  startConfirmedAt: string | null;
   completedAt: string | null;
   confirmedAt: string | null;
   client: PublicUserDto;

@@ -172,16 +172,16 @@ model RideRequest {
   note          String?
   status        RequestStatus @default(OPEN)
 
-  tripType        TripType  @default(ONE_WAY)
+  tripType             TripType  @default(ONE_WAY)
   /// Heure de retour prévue (aller-retour uniquement).
-  returnAt        DateTime?
+  returnAt             DateTime?
   /// Le conducteur est arrivé sur le lieu (aller-retour uniquement).
-  arrivedAt       DateTime?
+  arrivedAt            DateTime?
   /// Le conducteur est reparti avec le client (aller-retour uniquement).
-  returnStartedAt DateTime?
+  returnStartedAt      DateTime?
   /// Durée d'un trajet simple en minutes (OSRM, ou estimation), enregistrée à la publication.
   /// Sert à la fenêtre de retour et aux plages d'occupation du conducteur.
-  durationMin     Int?
+  durationMin          Int?
   /// Rappels du retour envoyés au conducteur et au client.
   driverReminderSentAt DateTime?
   clientReminderSentAt DateTime?
@@ -194,12 +194,14 @@ model RideRequest {
   driverDistanceKm Float?
   driverEtaMin     Float?
 
-  startedAt   DateTime?
-  completedAt DateTime?
-  confirmedAt DateTime?
-  cancelledAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  startedAt        DateTime?
+  /// Le client confirme à son tour le début de la course (le conducteur l'a démarrée : startedAt).
+  startConfirmedAt DateTime?
+  completedAt      DateTime?
+  confirmedAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   client        User        @relation("ClientRequests", fields: [clientId], references: [id])
   driver        User?       @relation("DriverRides", fields: [driverId], references: [id])

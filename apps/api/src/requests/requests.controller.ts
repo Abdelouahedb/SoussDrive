@@ -122,6 +122,13 @@ export class RequestsController {
   }
 
   @Roles('CLIENT')
+  @Post(':id/confirm-start')
+  @HttpCode(204)
+  confirmStart(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
+    return this.lifecycle.confirmStart(id, user.id);
+  }
+
+  @Roles('CLIENT')
   @Post(':id/confirm')
   @HttpCode(204)
   confirm(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
