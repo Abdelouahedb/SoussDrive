@@ -15,6 +15,7 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 
 ## Sommaire
 
+- [Aperçu](#aperçu)
 - [Fonctionnalités](#fonctionnalités)
 - [Architecture](#architecture)
 - [Parcours d'une course](#parcours-dune-course)
@@ -35,19 +36,42 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 - [Correspondance avec le cahier des charges](#correspondance-avec-le-cahier-des-charges)
 - [Pas encore fait](#pas-encore-fait)
 
+## Aperçu
+
+Captures de l'app en version web (390 × 844), avec les données de démonstration.
+
+**Passager**
+
+| Bienvenue | Connexion | Demander | Découvrir | Page d'un lieu |
+|---|---|---|---|---|
+| <img src="docs/screenshots/01-bienvenue.png" width="170" alt="Écran de bienvenue"> | <img src="docs/screenshots/02-connexion.png" width="170" alt="Connexion avec connexion rapide de développement"> | <img src="docs/screenshots/03-client-demander.png" width="170" alt="Demander une course"> | <img src="docs/screenshots/04-client-decouvrir.png" width="170" alt="Onglet Découvrir le Souss"> | <img src="docs/screenshots/05-lieu.png" width="170" alt="Page d'un lieu, aller simple ou aller-retour"> |
+
+**Conducteur**
+
+| Demandes | Profil et solde |
+|---|---|
+| <img src="docs/screenshots/06-conducteur-demandes.png" width="170" alt="Fil des demandes ouvertes"> | <img src="docs/screenshots/07-conducteur-profil.png" width="170" alt="Profil, permis vérifié et solde prépayé"> |
+
+**Administrateur**
+
+| Tableau de bord | Tarifs | Lieux |
+|---|---|---|
+| <img src="docs/screenshots/08-admin-tableau.png" width="170" alt="Tableau de bord"> | <img src="docs/screenshots/09-admin-tarifs.png" width="170" alt="Tarifs"> | <img src="docs/screenshots/10-admin-lieux.png" width="170" alt="Gestion des lieux"> |
+
 ## Fonctionnalités
 
 **Passager**
 - Choix du départ et de l'arrivée sur la carte ou par adresse, avec l'itinéraire réel et sa distance.
 - Prix fixé avec un curseur au dirham près, jamais sous le minimum carburant ; jour et heure de départ au choix.
-- Offres des conducteurs en temps réel, profil et notes de chacun, choix d'une offre.
+- Offres des conducteurs en temps réel, profil et notes de chacun, choix d'une offre. Une offre dont le conducteur est pris à cette heure-là est marquée « Conducteur indisponible » et ne peut pas être acceptée.
 - Appel, SMS et messagerie (texte, photo, vidéo, position) avec le conducteur choisi.
-- Position du conducteur en direct pendant la course, confirmation de l'arrivée, note du conducteur.
+- Position du conducteur en direct pendant la course ; « Confirmer le départ » une fois à bord (le début est validé des deux côtés), puis confirmation de l'arrivée et note du conducteur.
 - Onglet **Découvrir** : une vingtaine de lieux du Souss-Massa, aller simple ou aller-retour (excursion) avec le même conducteur ([détails](#découvrir-le-souss)).
 
 **Conducteur**
-- Fil des demandes proches, avec la distance jusqu'au passager ; accepter, proposer plus ou refuser.
-- Démarrer puis terminer la course, noter le passager.
+- Fil des demandes proches, avec la distance jusqu'au passager ; accepter, proposer plus ou refuser. Une offre en attente ne peut qu'augmenter, et deux modifications simultanées ne s'écrasent pas.
+- **Mes propositions** (dans « Mes courses ») : l'historique de toutes ses offres, avec leur statut (en attente, acceptée, refusée…) et le trajet demandé.
+- Démarrer puis terminer la course, noter le passager ; il voit quand le client a confirmé le départ.
 - Vérification du permis depuis l'app : recto, verso et selfie, pris à l'appareil photo ou dans la galerie.
 - Solde prépayé : recharge simulée, historique des mouvements, alerte quand le solde est bas.
 
@@ -58,7 +82,7 @@ L'app ne fonctionne que dans le Souss-Massa : recherche de lieux, carte et publi
 - Soldes des conducteurs : liste, historique, crédit ou débit manuel avec un motif.
 - Lieux : créer, modifier, ordonner, publier ou masquer les lieux de l'onglet Découvrir, avec leurs photos.
 
-**Pour tous** : compte par numéro de téléphone et mot de passe, e-mail vérifiable par code, bandeau de notification à l'arrivée d'un message, notifications push (voir [Notes pour les développeurs](#notes-pour-les-développeurs)).
+**Pour tous** : compte par numéro de téléphone et mot de passe (le numéro se modifie dans « Mon compte » ; il sert aussi d'identifiant de connexion), e-mail vérifiable par code, bandeau de notification à l'arrivée d'un message, notifications push (voir [Notes pour les développeurs](#notes-pour-les-développeurs)).
 
 ## Architecture
 
@@ -141,6 +165,7 @@ sequenceDiagram
     API-->>D: offre retenue · MATCHED
     Note over C,D: appel, SMS, messagerie (texte, photo, vidéo, position)
     D->>API: POST /requests/:id/start · IN_PROGRESS
+    C->>API: POST /requests/:id/confirm-start (le client confirme le départ)
     loop pendant la course
         D->>API: POST /requests/:id/location
         API-->>C: position du conducteur
@@ -159,7 +184,9 @@ sequenceDiagram
     D->>API: note le passager
 ```
 
-- Le conducteur peut démarrer au plus tôt 1 h avant l'heure de départ prévue.
+- Le conducteur peut démarrer au plus tôt 1 h avant l'heure de départ prévue. Le client confirme ensuite le début (`confirm-start`, enregistré dans `startConfirmedAt`) ; la confirmation est facultative et ne bloque pas la fin de la course.
+- Une offre en attente ne peut qu'augmenter : le nouveau prix doit dépasser l'offre actuelle. Si le conducteur modifie son offre pendant que le client l'accepte, un seul des deux passe ; l'autre reçoit un conflit et recharge.
+- `GET /offers/mine` renvoie l'historique des offres du conducteur, et `PATCH /users/me` accepte un nouveau numéro de téléphone (marocain, refusé s'il est déjà pris).
 - Une demande sans conducteur expire 1 h après l'heure de départ ; une course acceptée mais jamais démarrée, 6 h après.
 - Sans réponse du client, l'arrivée signalée par le conducteur est confirmée automatiquement au bout de 24 h.
 
@@ -361,6 +388,7 @@ erDiagram
         datetime returnAt "aller-retour"
         datetime arrivedAt "aller-retour"
         datetime returnStartedAt "aller-retour"
+        datetime startConfirmedAt "début confirmé par le client"
     }
     Offer {
         uuid id PK
@@ -531,7 +559,7 @@ docs/         diagrammes UML (diagrams/), conceptions et plans (superpowers/), b
 | BF1–BF2 Compte, connexion | `apps/api/src/auth`, écrans `(auth)` |
 | BF3–BF4 Commander, prix minimum carburant | `requests.service.ts`, `packages/shared/src/pricing.ts`, écran `client/index.tsx` |
 | BF5 Le conducteur consulte les demandes | `GET /requests/feed`, écran `driver/index.tsx` |
-| BF6 Le conducteur augmente le prix | `offers.service.ts`, écran `request/[id].tsx` |
+| BF6 Le conducteur augmente le prix | `offers.service.ts` (une offre ne peut qu'augmenter, mise à jour conditionnelle), historique « Mes propositions » dans `driver/rides.tsx`, écran `request/[id].tsx` |
 | F7 Gestion des utilisateurs | `apps/api/src/admin`, écrans `admin/` |
 | F8 Vérification du permis | recto, verso et selfie ; indice de ressemblance calculé par OpenCV (YuNet + SFace) dans l'API ; décision de l'admin avec motif : `apps/api/src/license`, `apps/api/src/face`, écrans `license.tsx` et `admin/index.tsx` |
 | Cartes | choix du lieu sur la carte ou par adresse, itinéraire réel, distance conducteur → client dans le fil, position du conducteur en direct pendant la course |
